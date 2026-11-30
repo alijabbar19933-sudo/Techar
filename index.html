@@ -190,6 +190,7 @@ function viewGrades(c){
     h+=full.exams.map(e=>`<div class="st" style="padding:6px 0;border-top:1px solid var(--bd);margin-top:6px"><span><b>${esc(e.name)}</b><br><span class="mu">${e.subject?esc(e.subject)+' · ':''}${e.term?e.term+' · ':''}من ${e.max} · المعدل ${avg(e,full)}${e.date?' · '+e.date:''}</span></span><button class="x ${armed===e.id?'arm':''}" onclick="delExam('${e.id}')">${armed===e.id?'تأكيد الحذف':'✕'}</button></div>`).join('');
   }
   if(db.gt&&db.gt!=='all'){const tn=db.gt;h+=`<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><b>تحديد الدرجة (${esc(tn)})</b><p class="mu" style="margin:4px 0 8px">اكتب الدرجة التي تُحتسب منها امتحانات هذا الفصل (مثلاً 50). يُجمع كل امتحانات الطالب ويُقسَّم على مجموع درجات الامتحانات ثم يُضرب فيها، ويظهر في «مجموع ${esc(tn)}». اتركها فارغة لعرض المجموع كما هو.</p><div class="row">${(exTgt(tn)&&!tgEd[tn])?`<span style="flex:1"><b style="font-size:18px">${fmt(exTgt(tn))}</b> <button onclick="editExMax('${esc(tn)}')">تعديل</button> <button ${armed==='tg|'+tn?'style="background:#c0152f;color:#fff"':''} onclick="delExMax('${esc(tn)}')">${armed==='tg|'+tn?'تأكيد الحذف':'حذف'}</button></span>`:`<input type="text" id="tgin" inputmode="decimal" placeholder="من كم؟ مثل 50" value="${exTgt(tn)||''}" onkeydown="if(event.key==='Enter')saveExMax('${esc(tn)}')"><button class="p" onclick="saveExMax('${esc(tn)}')">حفظ</button>`}<span class="mu" style="white-space:nowrap">مجموع الامتحانات: ${fmt(c.exams.filter(e=>e.term===tn).reduce((a,e)=>a+(+e.max||0),0))}</span></div></div>`}
+  if(E.length)h+=vcmdBox();
   if(E.length)h+=`<details style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><summary><b>لصق درجات (اسم + درجة)</b></summary><p class="mu" style="margin:6px 0">اختر الامتحان والصق سطراً لكل طالب: الاسم ثم الدرجة، مثل «علي حسن 45». يمكن اللصق من Excel أو الكتابة بالصوت.</p><select id="bkx" style="width:100%">${E.map(e=>`<option value="${e.id}">${esc((e.subject?e.subject+' - ':'')+e.name)} (من ${e.max})</option>`).join('')}</select><textarea id="bkt" rows="6" style="width:100%;margin-top:6px" placeholder="أحمد محمد علي 85&#10;حسين كريم 92"></textarea>${impBox('bkt')}<button class="p" style="margin-top:6px" onclick="bulkScores()">تطبيق الدرجات</button></details>`;
   h+='</div>';
   if(!full.exams.length)return h+'<div class="empty">أضف امتحاناً من زر «+ امتحان»، وبعدها يظهر تلقائياً عند كل طالب باسمه وخانة الدرجة.</div>';
@@ -423,16 +424,17 @@ function viewRExam(){
 }
 
 const nm=t=>String(t).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ک/g,'ك').replace(/\s+/g,' ').trim().toLowerCase();
+const nmHas=(name,q)=>{const n=nm(name);return nm(q).split(' ').filter(Boolean).every(t=>n.includes(t))};
 function otherMatches(c){
   const k=nm(srch),r=[];
-  db.classes.forEach(x=>{if(x.id===c.id)return;x.students.forEach(st=>{if(nm(st.name).includes(k))r.push([x,st])})});
+  db.classes.forEach(x=>{if(x.id===c.id)return;x.students.forEach(st=>{if(nmHas(st.name,srch))r.push([x,st])})});
   if(!r.length)return '';
   return `<div class="card"><b>نتائج في صفوف أخرى</b>${r.slice(0,20).map(([x,st])=>`<div class="st" style="padding:6px 0;border-top:1px solid var(--bd)"><span>${esc(st.name)}<br><span class="mu">${esc(clsLabel(x))}</span></span><button onclick="setCls('${x.id}')">فتح</button></div>`).join('')}</div>`;
 }
 function tabBody(c){
   const k=nm(srch),M={att:viewAtt,grd:viewGrades,evl:viewEval};
   if(!k)return (M[db.tab]||viewStudents)(c);
-  const f=Object.assign({},c,{students:c.students.filter(st=>nm(st.name).includes(k)),all:c.students,filtered:true});
+  const f=Object.assign({},c,{students:c.students.filter(st=>nmHas(st.name,srch)),all:c.students,filtered:true});
   let h=f.students.length?(M[db.tab]||viewStudents)(f):'<div class="empty">لا توجد نتائج في هذا الصف.</div>';
   return h+otherMatches(c);
 }
@@ -753,7 +755,7 @@ function setDG(t,sid,gid,i,el){
   const S=$('#gs_'+sid+'_'+gid);if(S)S.textContent=fmt(gsum(c,t,sid,g));
   save();
 }
-function gfilter(v){v=v.trim();srchQ=v;let n=0;document.querySelectorAll('#gtab tr[data-n]').forEach(r=>{const ok=!v||r.dataset.n.includes(v);r.style.display=ok?'':'none';if(ok)n++});const h=document.getElementById('exph');if(h)h.textContent=v?'سيتم تصدير ('+n+') طالب مطابق للبحث: «'+v+'».':'التصدير (Excel وPDF) يشمل كل الطلاب. اكتب اسم طالب في خانة البحث لتصدير بياناته فقط.'}
+function gfilter(v){v=v.trim();srchQ=v;let n=0;document.querySelectorAll('#gtab tr[data-n]').forEach(r=>{const ok=!v||nmHas(r.dataset.n,v);r.style.display=ok?'':'none';if(ok)n++});const h=document.getElementById('exph');if(h)h.textContent=v?'سيتم تصدير ('+n+') طالب مطابق للبحث: «'+v+'».':'التصدير (Excel وPDF) يشمل كل الطلاب. اكتب اسم طالب في خانة البحث لتصدير بياناته فقط.'}
 const TN={d1:'يومي الفصل الأول',d2:'يومي الفصل الثاني'};
 const trg=t=>(db.tr||{})[t]||{};
 function setTr(t,k,v){db.tr=db.tr||{};db.tr[t]=Object.assign({},db.tr[t]||{},{[k]:v});save();render()}
@@ -805,7 +807,7 @@ function adAll(t,sg){const el=document.getElementById('allv'),c=cls();if(!el||!c
 function adClr(t){const k='adall|'+t;if(armed!==k){armed=k;render();return}const c=cls();if(c.dadj)delete c.dadj[t];adEd={};armed=null;save();render()}
 function dCalc(c,t){const ok=trOk(t);return c.students.map(s=>{const e=evCalc(c,s.id,ok),a=attCalc(c,s.id,ok),adj=dadj(c,t,s.id),tot=up(Math.max(0,e.tot+a.pts+adj));return {s,e,a,tot,adj}})}
 function dHead(){const w=dsc();return ['الطالب','التحضير (من '+fmt(w.tahd)+')','الواجب (من '+fmt(w.dftr)+')','المشاركة (من '+fmt(w.mush)+')',...(xfs().length?['حقول إضافية (من '+fmt(xMax())+')']:[]),'خصم السلوك','التقييم (من '+fmt(sumW())+')','غياب','تأخر','الحضور (من '+fmt(w.att)+')','تعديل (+/−)','الدرجة اليومية (من '+fmt(sumW()+w.att)+')']}
-function dRows(c,t){return dCalc(c,t).filter(r=>!srchQ||r.s.name.includes(srchQ)).map(({s,e,a,tot,adj})=>[s.name,fmt(e.p.tahd),fmt(e.p.dftr),fmt(e.p.mush),...(xfs().length?[fmt(e.p.x)]:[]),e.bd?'-'+fmt(e.bd):'0',fmt(e.tot),a.a,a.l,fmt(a.pts),adj?(adj>0?'+':'')+fmt(adj):'0',fmt(tot)])}
+function dRows(c,t){return dCalc(c,t).filter(r=>!srchQ||nmHas(r.s.name,srchQ)).map(({s,e,a,tot,adj})=>[s.name,fmt(e.p.tahd),fmt(e.p.dftr),fmt(e.p.mush),...(xfs().length?[fmt(e.p.x)]:[]),e.bd?'-'+fmt(e.bd):'0',fmt(e.tot),a.a,a.l,fmt(a.pts),adj?(adj>0?'+':'')+fmt(adj):'0',fmt(tot)])}
 function exportD(t){const c=cls();csvOut(TN[t]+'-'+c.name+expNm(c),dHead(),dRows(c,t))}
 function pdfD(t){const c=cls();pdfOut(TN[t]+trTxt(t)+' - '+clsLabel(c)+expNm(c),dHead(),dRows(c,t))}
 function viewGD(t){
@@ -853,7 +855,7 @@ function orCell(c,s,col){
 }
 function orTot(c,sid){const cols=ocs();let t=0,any=false;cols.forEach(x=>{const v=orVal(c,sid,x.id);if(typeof v==='number'){t+=v;any=true}});return any?Math.round(t*100)/100:null}
 function orHead(){const cols=ocs(),mx=cols.reduce((a,x)=>a+(+x.m||0),0);return ['الطالب',...cols.map(x=>x.n+' (من '+fmt(x.m)+')'),'المجموع رقماً (من '+fmt(mx)+')','المجموع كتابةً']}
-function orRows(c){return c.students.filter(s=>!srchQ||s.name.includes(srchQ)).map(s=>{const t=orTot(c,s.id);return [s.name,...ocs().map(x=>{const v=orVal(c,s.id,x.id);return typeof v==='number'?fmt(v):''}),t===null?'':fmt(t),t===null?'':numW(t)]})}
+function orRows(c){return c.students.filter(s=>!srchQ||nmHas(s.name,srchQ)).map(s=>{const t=orTot(c,s.id);return [s.name,...ocs().map(x=>{const v=orVal(c,s.id,x.id);return typeof v==='number'?fmt(v):''}),t===null?'':fmt(t),t===null?'':numW(t)]})}
 function exportOral(){const c=cls();csvOut('الشفوي-'+orT()+'-'+c.name+expNm(c),orHead(),orRows(c))}
 function pdfOral(){const c=cls();pdfOut('الشفوي '+orT()+' - '+clsLabel(c)+expNm(c),orHead(),orRows(c))}
 /* أعمدة الشفوي */
@@ -969,7 +971,7 @@ function openSheet(o){
 }
 function sheetBase(c){const sc=(db.schools||[]).find(x=>x.id===c.schoolId);return {cname:c.name,school:sc?sc.name:'',date:'    /    / '+new Date().getFullYear()}}
 function sheetFrom(c,title,subject,cols,list){
-  return Object.assign(sheetBase(c),{title,subject,cols,rows:list.filter(r=>!srchQ||r.n.includes(srchQ))});
+  return Object.assign(sheetBase(c),{title,subject,cols,rows:list.filter(r=>!srchQ||nmHas(r.n,srchQ))});
 }
 function printOral(){const c=cls(),cols=ocs();
   openSheet(sheetFrom(c,'امتحان شفوي '+orT(),'',cols,c.students.map(s=>({n:s.name,v:cols.map(x=>{const v=orVal(c,s.id,x.id);return typeof v==='number'?fmt(v):''}),t:orTot(c,s.id)}))))}
@@ -1014,7 +1016,7 @@ function scWa(){const c=cls(),s=c.students.find(x=>x.id===scId);if(!s)return;let
 async function scCopy(){const c=cls();try{await navigator.clipboard.writeText(scText(c,scId));msg='تم النسخ';}catch(e){msg='تعذّر النسخ'}render();setTimeout(()=>{msg='';render()},1500)}
 function scPdf(){const c=cls(),D=scData(c,scId),rows=[...(D.rank?[['الترتيب',D.rank+' من '+D.ranked]]:[]),...(D.fin!==null?[['المعدل',Math.round(D.fin)+'%']]:[]),...D.rows,...(D.tot?[['الحضور','حاضر '+D.n.p+' / غائب '+D.n.a+' / متأخر '+D.n.l+' / مجاز '+D.n.e+(D.pct!==null?' ('+D.pct+'%)':'')]]:[])];pdfOut('بطاقة الطالب - '+D.s.name,['البند','النتيجة'],rows,{wts:[2,3]})}
 const scNz=x=>String(x).replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-function scFind(v){const c=cls(),box=document.getElementById('scres');if(!c||!box)return;const q=scNz(v);if(!q){box.innerHTML='';return}const L=c.students.map((s,i)=>({s,i})).filter(o=>scNz(o.s.name).includes(q)).slice(0,8);box.innerHTML=L.length?L.map(o=>`<button style="display:block;width:100%;text-align:right;margin-top:4px" onclick="scId='${o.s.id}';render()">${o.i+1}. ${esc(o.s.name)}</button>`).join(''):'<p class="mu" style="margin:6px 0 0">لا يوجد طالب بهذا الاسم</p>'}
+function scFind(v){const c=cls(),box=document.getElementById('scres');if(!c||!box)return;const q=scNz(v);if(!q){box.innerHTML='';return}const L=c.students.map((s,i)=>({s,i})).filter(o=>nmHas(o.s.name,v)).slice(0,8);box.innerHTML=L.length?L.map(o=>`<button style="display:block;width:100%;text-align:right;margin-top:4px" onclick="scId='${o.s.id}';render()">${o.i+1}. ${esc(o.s.name)}</button>`).join(''):'<p class="mu" style="margin:6px 0 0">لا يوجد طالب بهذا الاسم</p>'}
 function viewSCard(){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً.</div>';if(!c.students.length)return classSel()+'<div class="empty">أضف الطلاب أولاً.</div>';
   if(!c.students.some(s=>s.id===scId))scId=c.students[0].id;
@@ -1028,6 +1030,66 @@ function viewSCard(){
   <div class="row" style="margin-top:6px;gap:6px"><button style="flex:1" onclick="scCopy()">نسخ الرسالة</button><button style="flex:1" onclick="scPdf()">PDF</button></div>
   <details style="margin-top:8px"><summary class="mu">معاينة الرسالة</summary><pre style="white-space:pre-wrap;font-family:inherit;margin:6px 0 0">${esc(scText(c,scId))}</pre></details></div>`;
 }
+/* ===== التسجيل الصوتي للدرجات: اسم الطالب + المادة/الامتحان + الدرجة ===== */
+let vLog=[];
+function vcmdBox(){
+  const e=curExam();
+  return `<details open style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><summary><b>🎙 تسجيل الدرجات بالصوت</b></summary><p class="mu" style="margin:6px 0">اضغط على الخانة ثم 🎤 وقل: <b>اسم الطالب + اسم المادة أو الامتحان + الدرجة</b>. مثال: «محمد علي إنشاء 20» أو «زينب كريم أدب 5» أو «علي حسن يومي 2». إذا لم تذكر الامتحان يُستخدم الامتحان المختار${e?' ('+esc(e.name)+')':''}. يستمر الاستماع حتى تضغط 🎤 مرة أخرى.</p>
+  <input id="vcmd" placeholder="اضغط هنا ثم 🎤 (أو اكتب وأرسل)" style="width:100%" onkeydown="if(event.key==='Enter'){vcmdRun(this.value);this.value=''}"><div id="vlog" style="margin-top:6px"></div></details>`;
+}
+function vcmdLog(t,ok,undo){
+  const box=document.getElementById('vlog');if(!box)return;const i=vLog.length;vLog.push(undo||null);
+  const d=document.createElement('div');d.style.cssText='padding:5px 8px;margin-top:4px;border-radius:10px;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:center;background:'+(ok?'#e6f6ec':'#fde8ea')+';color:'+(ok?'#14683a':'#a30f27');
+  d.innerHTML='<span>'+(ok?'✓ ':'✗ ')+esc(t)+'</span>'+(undo?'<button style="padding:2px 10px" onclick="vcmdUndo('+i+',this)">تراجع</button>':'');
+  box.insertBefore(d,box.firstChild);
+}
+function vcmdUndo(i,b){const f=vLog[i];if(f){f();vLog[i]=null}if(b){b.parentNode.style.opacity='.45';b.remove()}}
+function vcmdRun(text){
+  const c=cls();text=String(text||'').trim();if(!text)return;
+  if(!c){vcmdLog('اختر صفاً أولاً',false);return}
+  const isN=x=>/^[\d٠-٩.]+$/.test(x)||x==='و'||vWords(vFix(x))!==null;
+  let W=vFix(vNorm(text)).replace(/[،,؟?!]/g,' ').split(/\s+/).filter(Boolean);
+  // آخر مجموعة كلمات رقمية
+  let e=W.length,s=-1;
+  while(e>0&&!(isN(W[e-1])&&W[e-1]!=='و'))e--;
+  if(e===0){vcmdLog('لم أسمع درجة في: «'+text+'»',false);return}
+  s=e;while(s>0&&isN(W[s-1]))s--;
+  while(W[s]==='و')s++;
+  const n=toNum(W.slice(s,e).join(' '));
+  if(n===null||n<0){vcmdLog('لم أفهم الدرجة في: «'+text+'»',false);return}
+  let head=W.slice(0,s).concat(W.slice(e));
+  const base=t=>nm(t).replace(/^ال/,''),H=head.map(base);
+  const cand=gE(c).length?gE(c):c.exams;
+  // يومي
+  const DAILY=['يومي','اليومي','مشاركه','المشاركه'];
+  // تحديد الامتحان
+  let best=[],bs=0;
+  cand.forEach(x=>{const T=nm((x.subject||'')+' '+x.name).split(' ').map(t=>t.replace(/^ال/,'')).filter(t=>t.length>1);const hit=H.filter(h=>h.length>1&&T.includes(h));if(hit.length>bs){bs=hit.length;best=[x]}else if(hit.length&&hit.length===bs)best.push(x)});
+  let ex=null,dly=false,used=[];
+  if(best.length){
+    ex=best.length===1?best[0]:(best.find(x=>x.id===db.exam)||null);
+    if(!ex){vcmdLog('الامتحان غير واضح، يوجد أكثر من امتحان بهذا الاسم: '+best.map(x=>x.name).join(' / '),false);return}
+    const T=nm((ex.subject||'')+' '+ex.name).split(' ').map(t=>t.replace(/^ال/,''));used=H.filter(h=>h.length>1&&T.includes(h));
+  }else if(H.some(h=>DAILY.map(base).includes(h))){dly=true;used=H.filter(h=>DAILY.map(base).includes(h))}
+  else{ex=curExam();if(!ex||!cand.includes(ex)){vcmdLog('لم تذكر الامتحان ولا يوجد امتحان مختار: «'+text+'»',false);return}}
+  // اسم الطالب = باقي الكلمات
+  const left=[];const u=used.slice();head.forEach(w=>{const b=base(w),i=u.indexOf(b);if(i>=0)u.splice(i,1);else left.push(w)});
+  const q=left.join(' ').trim();
+  if(!q){vcmdLog('لم أسمع اسم الطالب في: «'+text+'»',false);return}
+  const M=c.students.filter(st=>nmHas(st.name,q));
+  if(!M.length){vcmdLog('لا يوجد طالب باسم «'+q+'»',false);return}
+  let st=M[0];
+  if(M.length>1){const exact=M.filter(x=>nm(x.name)===nm(q));if(exact.length===1)st=exact[0];else{vcmdLog('أكثر من طالب بهذا الاسم ('+M.slice(0,4).map(x=>x.name).join(' / ')+')، قل اسماً أطول',false);return}}
+  if(dly){
+    const dt=db.edate||today(),ev=c.ev2=c.ev2||{},day=ev[dt]=ev[dt]||{},r=day[st.id]=day[st.id]||{},old=r.mp;
+    r.mp=(old||0)+n;save();
+    vcmdLog(st.name+' — اليومي (المشاركة): +'+fmt(n)+' ← '+fmt(r.mp),true,()=>{const d2=((cls().ev2||{})[dt]||{})[st.id];if(d2){if(old===undefined)delete d2.mp;else d2.mp=old;save()}});
+    return;
+  }
+  if(n>ex.max){vcmdLog(st.name+': الدرجة '+fmt(n)+' أكبر من درجة الامتحان '+fmt(ex.max),false);return}
+  const old=ex.scores[st.id];ex.scores[st.id]=n;save();
+  vcmdLog(st.name+' — '+ex.name+': '+fmt(n)+' من '+fmt(ex.max),true,()=>{const e2=cls().exams.find(z=>z.id===ex.id);if(e2){if(old===undefined)delete e2.scores[st.id];else e2.scores[st.id]=old;save()}});
+}
 const TT={d1:['الفصل الأول','مجموع الفصل الأول'],d2:['الفصل الثاني','مجموع الفصل الثاني']};
 const exTgt=tn=>+((db.exmx||{})[tn])||0;
 let tgEd={};
@@ -1036,7 +1098,7 @@ function delExMax(tn){const k='tg|'+tn;if(armed!==k){armed=k;render();return}if(
 function editExMax(tn){tgEd[tn]=1;render();const i=document.getElementById('tgin');if(i)i.focus()}
 function tCalc(c,t){const off=db['txo'+t]||[],ex=c.exams.filter(e=>e.term===TT[t][0]&&!off.includes(e.id)),mx=ex.reduce((a,e)=>a+(+e.max||0),0),tg=exTgt(TT[t][0]),tgt=tg&&mx?tg:mx,A=pact(t),per=A.length>=2?A:[];return {ex,mx,tgt,per,rows:dCalc(c,t).map(({s,e,a,tot})=>{const raw=ex.reduce((x,q)=>x+(typeof q.scores[s.id]==='number'?q.scores[s.id]:0),0),es=tg&&mx?up(raw/mx*tg):raw,pd=per.map(p=>{const ok=d=>inP(p,d),e2=evCalc(c,s.id,ok),a2=attCalc(c,s.id,ok);return up(Math.max(0,e2.tot+a2.pts))});return {s,a,es,d:tot,pd,tot:up(es+tot)}})}}
 function tHead(c,t){const T=tCalc(c,t);return ['الطالب',...T.ex.map(e=>(e.subject?e.subject+' - ':'')+e.name+' (من '+e.max+')'),'مجموع الامتحانات (من '+fmt(T.tgt)+')',...T.per.map(p=>'يومي '+p.name),'اليومي (من '+fmt(sumW()+dsc().att)+')','المجموع (من '+fmt(T.tgt+sumW()+dsc().att)+')']}
-function tRows(c,t){const T=tCalc(c,t);return T.rows.filter(r=>!srchQ||r.s.name.includes(srchQ)).map(r=>[r.s.name,...T.ex.map(e=>typeof e.scores[r.s.id]==='number'?fmt(e.scores[r.s.id]):''),fmt(r.es),...r.pd.map(fmt),fmt(r.d),fmt(r.tot)])}
+function tRows(c,t){const T=tCalc(c,t);return T.rows.filter(r=>!srchQ||nmHas(r.s.name,srchQ)).map(r=>[r.s.name,...T.ex.map(e=>typeof e.scores[r.s.id]==='number'?fmt(e.scores[r.s.id]):''),fmt(r.es),...r.pd.map(fmt),fmt(r.d),fmt(r.tot)])}
 function exportT(t){const c=cls();csvOut(TT[t][1]+'-'+c.name+expNm(c),tHead(c,t),tRows(c,t))}
 function pdfT(t){const c=cls();pdfOut(TT[t][1]+trTxt(t)+' - '+clsLabel(c)+expNm(c),tHead(c,t),tRows(c,t))}
 function viewGT(t){
@@ -1137,7 +1199,7 @@ function toNum(t){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   let lang='iq';try{lang=localStorage.getItem('vl')||'iq';if(lang==='ar')lang='iq'}catch(e){}
   const LB={iq:'عراقي',fu:'فصحى',en:'EN'},LS=l=>l==='en'?'EN':l==='fu'?'ف':'ع';
-  let cur=null,rec=null,busy=false,hid=null,tried=0;
+  let cur=null,rec=null,busy=false,hid=null,tried=0,auto=false;
   const BAD=['checkbox','radio','date','file','button','submit','range','color','password','time','month','week','datetime-local','hidden'];
   const ok=el=>el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!BAD.includes(el.type)));
   const isNum=el=>el.type==='number'||el.type==='tel'||el.dataset.num==='1'||/numeric|decimal/.test(el.inputMode||'')||el.classList.contains('sc');
@@ -1153,6 +1215,7 @@ function toNum(t){
     document.getElementById('vl').onclick=()=>{lang=lang==='iq'?'fu':lang==='fu'?'en':'iq';try{localStorage.setItem('vl',lang)}catch(e){}document.getElementById('vl').textContent=LS(lang);say(lang==='en'?'English':lang==='fu'?'العربية الفصحى':'اللهجة العراقية',1500)};
     function apply(t){
       const el=cur;if(!el||!document.contains(el)){say('اضغط على الحقل أولاً',2500);return}
+      if(el.id==='vcmd'){say('«'+t+'»',2500);vcmdRun(t);return}
       let v;
       if(isNum(el)){const n=toNum(t);if(n===null){say('لم أفهم الرقم: «'+t+'»',3500);return}v=String(n)}
       else v=(window.voiceLine?voiceLine(el,t):t.trim());
@@ -1163,7 +1226,8 @@ function toNum(t){
     function start(){
       if(!SR){say('الإملاء الصوتي غير مدعوم هنا. استخدم زر الميكروفون في لوحة مفاتيح الآيفون.',6000);return}
       if(!cur||!document.contains(cur)){say('اضغط على الحقل أولاً',2500);return}
-      if(busy&&rec){try{rec.stop()}catch(e){}return}
+      if(busy&&rec){auto=false;try{rec.stop()}catch(e){}return}
+      auto=cur.id==='vcmd';
       const L=lang==='en'?['en-US']:lang==='fu'?['ar-SA','ar-EG','ar-IQ']:['ar-IQ','ar-SA'];tried=0;run(L);
     }
     function run(L){
@@ -1174,9 +1238,9 @@ function toNum(t){
       rec.onerror=e=>{
         if(e.error==='language-not-supported'&&tried+1<L.length){tried++;setTimeout(()=>run(L),50);return}
         if(e.error==='no-speech')say('لم أسمع شيئاً، حاول مرة أخرى',2500);
-        else if(e.error==='not-allowed'||e.error==='service-not-allowed')say('الميكروفون غير مسموح هنا. فعّله من إعدادات Safari، أو استخدم ميكروفون لوحة المفاتيح.',7000);
+        else if(e.error==='not-allowed'||e.error==='service-not-allowed'){auto=false;say('الميكروفون غير مسموح هنا. فعّله من إعدادات Safari، أو استخدم ميكروفون لوحة المفاتيح.',7000)}
         else if(e.error!=='aborted')say('تعذّر الإملاء ('+e.error+'). جرّب ميكروفون لوحة المفاتيح.',5000)};
-      rec.onend=()=>{busy=false;document.getElementById('vm').classList.remove('on');if(!got&&document.getElementById('vt').textContent==='🎙 أستمع...')say('')};
+      rec.onend=()=>{busy=false;document.getElementById('vm').classList.remove('on');if(auto&&cur&&document.contains(cur)&&cur.id==='vcmd'){setTimeout(()=>{if(auto)run(L)},200);return}if(!got&&document.getElementById('vt').textContent==='🎙 أستمع...')say('')};
       try{rec.start()}catch(e){busy=false;say('تعذّر بدء الميكروفون',3000)}
     }
     document.getElementById('vm').onclick=start;
