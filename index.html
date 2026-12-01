@@ -748,7 +748,7 @@ function topData(c){
 function setStt(m){db.stt=m;save();render()}
 function setTh(k,el){const n=parseFloat(String(el.value).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.'));if(isNaN(n)||n<0||n>100){render();return}db[k]=n;save();render()}
 const topRows=a=>a.map(r=>[r.s.name,fmt(r.f)+' من '+fmt(r.mx),pcx(r.pct)]);
-function pdfTop(w){const c=cls(),D=topData(c),nm={d1:'الفصل الأول',d2:'الفصل الثاني',all:'الفصلين'}[db.stt||'d1'];pdfOut((w==='top'?'الطلبة المتفوقون':'الطلبة الراسبون')+' - '+nm,['الطالب','المجموع','النسبة'],topRows(w==='top'?D.top:D.fail))}
+function pdfTop(w){const c=cls(),D=topData(c),nm={d1:'الفصل الأول',d2:'الفصل الثاني',all:'الفصلين'}[db.stt||'d1'];pdfOut({top:'الطلبة المتفوقون',pass:'الطلبة الناجحون',fail:'الطلبة الراسبون'}[w]+' - '+nm,['الطالب','المجموع','النسبة'],topRows(D[w]))}
 function viewRTop(){
   const c=cls();if(!c)return backBtn()+'<div class="empty">أضف صفاً أولاً.</div>';
   const m=db.stt||'d1',D=topData(c),n=D.L.length,pp=n?D.pass.length/n*100:0,fp=n?D.fail.length/n*100:0;
@@ -761,6 +761,7 @@ function viewRTop(){
   h+=`<div class="card"><b>نتيجة ${n} طالب</b><div class="row" style="gap:8px;margin-top:8px">${box('ناجح',D.pass.length,pcx(pp),'#1f9d55')}${box('راسب',D.fail.length,pcx(fp),'#c0152f')}${box('متفوق',D.top.length,pcx(D.top.length/n*100),'var(--pr)')}</div>
   <div style="display:flex;height:14px;border-radius:8px;overflow:hidden;margin-top:10px"><div style="width:${pp}%;background:#1f9d55"></div><div style="width:${fp}%;background:#c0152f"></div></div></div>`;
   h+=`<div class="card"><b>🏆 الطلبة المتفوقون (${fmt(thT())} فما فوق) — ${D.top.length}</b>${D.top.length?tbl(['#','الطالب','المجموع','النسبة'],D.top.map((r,i)=>[i+1,...topRows([r])[0]])):'<p class="mu">لا يوجد طالب بهذه الدرجة.</p>'}${D.top.length?'<div class="row" style="margin-top:8px"><button class="p" style="flex:1" onclick="pdfTop(\'top\')">PDF المتفوقين</button></div>':''}</div>`;
+  h+=`<div class="card"><b>✅ الناجحون (${fmt(thP())} فما فوق) — ${D.pass.length}</b>${D.pass.length?tbl(['#','الطالب','المجموع','النسبة'],D.pass.map((r,i)=>[i+1,...topRows([r])[0]])):'<p class="mu">لا يوجد ناجحون.</p>'}${D.pass.length?'<div class="row" style="margin-top:8px"><button class="p" style="flex:1" onclick="pdfTop(\'pass\')">PDF الناجحين</button></div>':''}</div>`;
   h+=`<div class="card"><b>الراسبون (أقل من ${fmt(thP())}) — ${D.fail.length}</b>${D.fail.length?tbl(['#','الطالب','المجموع','النسبة'],D.fail.slice().reverse().map((r,i)=>[i+1,...topRows([r])[0]]),()=>true):'<p class="mu">لا يوجد راسبون.</p>'}${D.fail.length?'<div class="row" style="margin-top:8px"><button class="p" style="flex:1" onclick="pdfTop(\'fail\')">PDF الراسبين</button></div>':''}</div>`;
   return h;
 }
