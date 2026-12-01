@@ -1114,9 +1114,16 @@ function scGrades(c,sid){
     h+=row('التحضير (من '+fmt(dsc().tahd)+')',t+'|tahd',d.e.p.tahd,fmt(d.e.p.tahd))+row('الواجب (من '+fmt(dsc().dftr)+')',t+'|dftr',d.e.p.dftr,fmt(d.e.p.dftr))+row('المشاركة (من '+fmt(dsc().mush)+')',t+'|mush',d.e.p.mush,fmt(d.e.p.mush))+row('خصم السلوك',t+'|bd',d.e.bd,d.e.bd?'−'+fmt(d.e.bd):'0')+row('التقييم (من '+fmt(sumW())+')',t+'|ev',d.e.tot,fmt(d.e.tot),1)+row('الحضور (من '+fmt(dsc().att)+')',t+'|att',d.a.pts,fmt(d.a.pts),1)+row('اليومي (من '+fmt(sumW()+dsc().att)+')',t+'|tot',d.tot,fmt(d.tot),1);
     h+=`<tr style="background:var(--bg)"><td><b>المجموع النهائي (من ${fmt(T.tgt+sumW()+dsc().att)})</b></td>${ovC(t+'|f',sid,has(t+'|f'),q.tot,'<b>'+fmt(q.tot)+'</b>','gtot')}</tr></table></div></details>`;
     return {h,f:q.tot,mx:T.tgt+sumW()+dsc().att}};
-  const A=['d1','d2'].map(one).filter(Boolean);if(!A.length)return '';
-  let h=A.map(a=>a.h).join('');
-  if(A.length>1){const f=A.reduce((a,b)=>a+b.f,0),m=A.reduce((a,b)=>a+b.mx,0);h+=`<div style="margin-top:10px;padding:10px;border:2px solid var(--pr);border-radius:12px;text-align:center"><div class="mu">مجموع الفصلين</div><b style="font-size:22px">${fmt(f)}</b> <span class="mu">من ${fmt(m)}</span></div>`}
+  const sel=db.scT||'all',fx=term=>{const ex=c.exams.filter(e=>e.term===term);if(!ex.length)return null;const mx=ex.reduce((a,e)=>a+(+e.max||0),0),sm=ex.reduce((a,e)=>a+(typeof e.scores[sid]==='number'?e.scores[sid]:0),0),key=term+'|x',o=ovG(c,key,sid),f=o!==undefined?o:sm;
+    let h=`<details style="margin-top:10px" open><summary><b>${term}</b> <span class="mu">— المجموع ${fmt(f)} من ${fmt(mx)}</span></summary><div class="wide"><table class="gt"><tr><th>الامتحان</th><th>الدرجة (اضغط للتعديل)</th></tr>`;
+    ex.forEach(e=>{h+=`<tr><td>${esc((e.subject?e.subject+' - ':'')+e.name)} (من ${fmt(e.max)})</td><td class="ovc" onclick="exCellEdit('${e.id}','${sid}')">${typeof e.scores[sid]==='number'?fmt(e.scores[sid]):'-'}</td></tr>`});
+    h+=`<tr style="background:var(--bg)"><td><b>المجموع النهائي (من ${fmt(mx)})</b></td>${ovC(key,sid,o!==undefined,f,'<b>'+fmt(f)+'</b>','gtot')}</tr></table></div></details>`;return h};
+  const chips='<div class="chips" style="flex-wrap:wrap;margin:10px 0 0">'+[['all','الكل'],['d1','الفصل الأول'],['d2','الفصل الثاني'],['mid','نصف السنة'],['end','نهاية السنة']].map(([k,l])=>`<button class="${sel===k?'on':''}" onclick="db.scT='${k}';save();render()">${l}</button>`).join('')+'</div>';
+  const A=(sel==='all'||sel==='d1'?[one('d1')]:[]).concat(sel==='all'||sel==='d2'?[one('d2')]:[]).filter(Boolean);
+  const X=(sel==='all'||sel==='mid'?[fx('نصف السنة')]:[]).concat(sel==='all'||sel==='end'?[fx('نهاية السنة')]:[]).filter(Boolean);
+  if(!A.length&&!X.length)return chips+'<p class="mu">لا توجد درجات لهذا الاختيار.</p>';
+  let h=chips+A.map(a=>a.h).join('').replace(/^/,'')+X.join('');
+  if(A.length>1&&sel==='all'){const f=A.reduce((a,b)=>a+b.f,0),m=A.reduce((a,b)=>a+b.mx,0);h+=`<div style="margin-top:10px;padding:10px;border:2px solid var(--pr);border-radius:12px;text-align:center"><div class="mu">مجموع الفصلين</div><b style="font-size:22px">${fmt(f)}</b> <span class="mu">من ${fmt(m)}</span></div>`}
   return h+'<p class="mu" style="margin:6px 0 0">اضغط على أي درجة لتعديلها (✎ = معدّلة يدوياً، وفارغ = الحساب التلقائي). التعديل ينعكس على جداول اليومي والمجموع والكشوف.</p>';
 }
 function viewSCard(){
