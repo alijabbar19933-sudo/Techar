@@ -1326,7 +1326,7 @@ function toNum(t){
   function init(){
     pad=document.createElement('div');pad.id='qpad';pad.style.display='none';document.body.appendChild(pad);
     const st=document.createElement('style');st.textContent='#qpad{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--card);border-top:1px solid var(--bd);box-shadow:0 -4px 14px rgba(0,0,0,.18);direction:ltr}#qpad button{flex:0 0 auto;min-width:46px;height:42px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:17px;font-weight:700;padding:0 10px}#qpad .o{background:#fff7d6;color:#7a5a00}#qpad .d{background:#fde8ea;color:#a30f27}#qpad .s{background:var(--pr);color:var(--prt);border:0;margin-inline-start:auto}';document.head.appendChild(st);
-    document.addEventListener('focusin',e=>{if(isQ(e.target)){clearTimeout(ht);cur=e.target;build(cur);pad.style.display='flex';place()}});
+    /* اللوحة السريعة للأرقام أُلغيت بطلب المستخدم */
     document.addEventListener('focusout',e=>{if(isQ(e.target)){ht=setTimeout(()=>{if(!isQ(document.activeElement)){pad.style.display='none'}},250)}});
     if(window.visualViewport){visualViewport.addEventListener('resize',place);visualViewport.addEventListener('scroll',place)}
   }
