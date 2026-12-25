@@ -486,7 +486,7 @@ let dsOpen=false;
 const sg=k=>k==='sulk'?-1:1;
 const stp=(k,n)=>{const w=dsc();return k==='sulk'?-n*w.bd:isNum(k)?n:n*w[k]/5};
 const sc=(k,n)=>{const v=stp(k,n),f=fmt(Math.abs(v));return '<span style="display:inline-flex;flex-direction:row;direction:ltr;gap:1px">'+(v<0?'<span>−</span>':'')+'<span>'+f+'</span></span>'};
-const sumW=()=>{const w=dsc();return w.tahd+w.dftr+w.mush+xMax()};
+const sumW=()=>{const w=dsc();return w.tahd+w.dftr+xMax()};
 function evCalc(c,sid,ok){
   const w=dsc(),st={},cn={},xs={};let bd=0,days=0,mp=0;
   Object.entries(c.ev2||{}).forEach(([dt,day])=>{if(!ok(dt))return;const r=day[sid];if(!r)return;days++;
@@ -494,8 +494,8 @@ function evCalc(c,sid,ok){
     if(typeof r.mp==='number')mp+=r.mp;
     xfs().forEach(f=>{const v=r['x_'+f.id];if(typeof v==='number')xs[f.id]=(xs[f.id]||0)+v});
     if(typeof r.sulk==='number')bd+=r.sulk*w.bd});
-  const p={};['tahd','dftr'].forEach(k=>{p[k]=cn[k]?st[k]/cn[k]/5*w[k]:0});p.mush=Math.min(w.mush,mp);p.x=xfs().reduce((a,f)=>a+Math.min(+f.max||0,xs[f.id]||0),0);
-  const tot=Math.max(0,Math.min(sumW(),p.tahd+p.dftr+p.mush+p.x-bd));
+  const p={};['tahd','dftr'].forEach(k=>{p[k]=cn[k]?st[k]/cn[k]/5*w[k]:0});p.mush=mp;p.x=xfs().reduce((a,f)=>a+Math.min(+f.max||0,xs[f.id]||0),0);
+  const tot=Math.max(0,Math.min(sumW(),p.tahd+p.dftr+p.x-bd))+p.mush;
   return {p,bd,days,tot};
 }
 function attCalc(c,sid,ok){
@@ -561,7 +561,7 @@ function evHistBox(c,sid){
     return `<tr onclick="goEvDate('${dt}')" style="cursor:pointer"><td>${esc(fmtD(dt))}</td>${evF().map(([k])=>`<td>${typeof r[k]==='number'?sc(k,r[k]):'-'}</td>`).join('')}<td><b>${fmt(sum)}</b></td></tr>`}).join('');
   return h+`<div class="wide"><table><tr><th>التاريخ</th>${evF().map(x=>`<th>${x[1]}</th>`).join('')}<th>مجموع اليوم</th></tr>${rows}</table></div><p class="mu" style="margin:6px 0 0">الأرقام بالدرجات${perTxt()}. اضغط على أي يوم لتعديله.</p>`;
 }
-function evHead(){const w=dsc();return ['الطالب','التحضير (من '+fmt(w.tahd)+')','الواجب (من '+fmt(w.dftr)+')','المشاركة اليومية (من '+fmt(w.mush)+')',...(xfs().length?['حقول إضافية (من '+fmt(xMax())+')']:[]),'خصم السلوك','درجة التقييم (من '+fmt(sumW())+')']}
+function evHead(){const w=dsc();return ['الطالب','التحضير (من '+fmt(w.tahd)+')','الواجب (من '+fmt(w.dftr)+')','المشاركة اليومية (إضافية)',...(xfs().length?['حقول إضافية (من '+fmt(xMax())+')']:[]),'خصم السلوك','درجة التقييم (من '+fmt(sumW())+')']}
 function evRows(c,ok){ok=ok||inR;return c.students.map(s=>{const e=evCalc(c,s.id,ok);return [s.name,fmt(e.p.tahd),fmt(e.p.dftr),fmt(e.p.mush),...(xfs().length?[fmt(e.p.x)]:[]),e.bd?'-'+fmt(e.bd):'0',fmt(e.tot)]})}
 function exportEv(){const c=cls();csvOut('evaluation-'+c.name,evHead(),evRows(c))}
 function pdfEv(){const c=cls();pdfOut('تقرير التقييم'+perTxt(),evHead(),evRows(c))}
@@ -870,12 +870,12 @@ function exCellEdit(eid,sid){const c=cls(),e=c.exams.find(x=>x.id===eid);if(!e)r
 const ovC=(key,sid,isO,cur,txt,cl)=>`<td class="ovc${isO?' ovd':''}${cl?' '+cl:''}" onclick="ovEdit('${key}','${sid}',${+cur||0})">${txt}${isO?' ✎':''}</td>`;
 function dCalc(c,t){const ok=trOk(t);return c.students.map(s=>{const e0=evCalc(c,s.id,ok),a0=attCalc(c,s.id,ok),adj=dadj(c,t,s.id),o=k=>ovG(c,t+'|'+k,s.id),has=k=>o(k)!==undefined;
   const p=Object.assign({},e0.p);['tahd','dftr','mush'].forEach(k=>{if(has(k))p[k]=o(k)});
-  const bd=has('bd')?o('bd'):e0.bd;let et=Math.max(0,Math.min(sumW(),p.tahd+p.dftr+p.mush+p.x-bd));if(has('ev'))et=o('ev');
+  const bd=has('bd')?o('bd'):e0.bd;let et=Math.max(0,Math.min(sumW(),p.tahd+p.dftr+p.x-bd))+p.mush;if(has('ev'))et=o('ev');
   const e=Object.assign({},e0,{p,bd,tot:et}),a=Object.assign({},a0);if(has('att'))a.pts=o('att');
   let tot=up(Math.max(0,e.tot+a.pts+adj));if(has('tot'))tot=o('tot');
   const ov={};['tahd','dftr','mush','bd','ev','att','tot'].forEach(k=>ov[k]=has(k));
   return {s,e,a,tot,adj,ov}})}
-function dHead(){const w=dsc();return ['الطالب','التحضير (من '+fmt(w.tahd)+')','الواجب (من '+fmt(w.dftr)+')','المشاركة (من '+fmt(w.mush)+')',...(xfs().length?['حقول إضافية (من '+fmt(xMax())+')']:[]),'خصم السلوك','التقييم (من '+fmt(sumW())+')','غياب','تأخر','الحضور (من '+fmt(w.att)+')','تعديل (+/−)','الدرجة اليومية (من '+fmt(sumW()+w.att)+')']}
+function dHead(){const w=dsc();return ['الطالب','التحضير (من '+fmt(w.tahd)+')','الواجب (من '+fmt(w.dftr)+')','المشاركة (إضافية)',...(xfs().length?['حقول إضافية (من '+fmt(xMax())+')']:[]),'خصم السلوك','التقييم (من '+fmt(sumW())+')','غياب','تأخر','الحضور (من '+fmt(w.att)+')','تعديل (+/−)','الدرجة اليومية (من '+fmt(sumW()+w.att)+')']}
 function dRows(c,t){return dCalc(c,t).filter(r=>!srchQ||sm(r.s.name,srchQ,srchFz)).map(({s,e,a,tot,adj})=>[s.name,fmt(e.p.tahd),fmt(e.p.dftr),fmt(e.p.mush),...(xfs().length?[fmt(e.p.x)]:[]),e.bd?'-'+fmt(e.bd):'0',fmt(e.tot),a.a,a.l,fmt(a.pts),adj?(adj>0?'+':'')+fmt(adj):'0',fmt(tot)])}
 function exportD(t){const c=cls();csvOut(TN[t]+'-'+c.name+expNm(c),dHead(),dRows(c,t))}
 function pdfD(t){const c=cls();pdfOut(TN[t]+trTxt(t),dHead(),dRows(c,t))}
@@ -1116,7 +1116,10 @@ function scWa(){const c=cls(),s=c.students.find(x=>x.id===scId);if(!s)return;let
 async function scCopy(){const c=cls();try{await navigator.clipboard.writeText(scText(c,scId));msg='تم النسخ';}catch(e){msg='تعذّر النسخ'}render();setTimeout(()=>{msg='';render()},1500)}
 function scPdf(){const c=cls(),D=scData(c,scId),rows=[...(D.rank?[['الترتيب',D.rank+' من '+D.ranked]]:[]),...(D.fin!==null?[['المعدل',Math.round(D.fin)+'%']]:[]),...D.rows,...(D.tot?[['الحضور','حاضر '+D.n.p+' / غائب '+D.n.a+' / متأخر '+D.n.l+' / مجاز '+D.n.e+(D.pct!==null?' ('+D.pct+'%)':'')]]:[])];pdfOut('بطاقة الطالب - '+D.s.name,['البند','النتيجة'],rows)}
 const scNz=x=>String(x).replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-function scFind(v){const c=cls(),box=document.getElementById('scres');if(!c||!box)return;const q=scNz(v);if(!q){box.innerHTML='';return}const L0=c.students.map((s,i)=>({s,i}));let L=L0.filter(o=>sm(o.s.name,v));if(!L.length)L=L0.filter(o=>sm(o.s.name,v,1));L=L.slice(0,8);box.innerHTML=L.length?L.map(o=>`<button style="display:block;width:100%;text-align:right;margin-top:4px" onclick="scId='${o.s.id}';render()">${o.i+1}. ${esc(o.s.name)}</button>`).join(''):'<p class="mu" style="margin:6px 0 0">لا يوجد طالب بهذا الاسم</p>'}
+function scList(c,v){const q=scNz(v||'');if(!q&&!db.scAll)return '';
+  const L0=c.students.map((x,i)=>({s:x,i}));let L=q?L0.filter(o=>sm(o.s.name,v)):L0;if(q&&!L.length)L=L0.filter(o=>sm(o.s.name,v,1));
+  return L.length?L.map(o=>`<button class="${o.s.id===scId?'on':''}" style="display:block;width:100%;text-align:right;margin-top:4px" onclick="scId='${o.s.id}';render()">${o.i+1}. ${esc(o.s.name)}</button>`).join(''):'<p class="mu" style="margin:6px 0 0">لا يوجد طالب بهذا الاسم</p>'}
+function scFind(v){const c=cls(),box=document.getElementById('scres');if(!c||!box)return;box.innerHTML=scList(c,v)}
 function scTogEx(id){const a=db.scEx||[],i=a.indexOf(id);if(i<0)a.push(id);else a.splice(i,1);db.scEx=a;save();render()}
 function scGrades(c,sid){
   const XS=db.scEx||[];
@@ -1161,7 +1164,7 @@ function viewSCard(){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً.</div>';if(!c.students.length)return classSel()+'<div class="empty">أضف الطلاب أولاً.</div>';
   if(!c.students.some(s=>s.id===scId))scId=c.students[0].id;
   const D=scData(c,scId),box=(l,v)=>`<div style="flex:1;text-align:center;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:8px 4px"><div class="mu" style="font-size:12px">${l}</div><b style="font-size:20px">${v}</b></div>`;
-  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" oninput="scFind(this.value)" style="width:100%"><div id="scres"></div><div style="margin-top:10px;font-size:18px;font-weight:700">${c.students.findIndex(s=>s.id===scId)+1}. ${esc(D.s.name)}</div>
+  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" oninput="scFind(this.value)" style="width:100%"><button style="margin-top:6px;width:100%" onclick="db.scAll=!db.scAll;save();render()">${db.scAll?'🔼 إخفاء أسماء الشعبة':'👥 إظهار أسماء الشعبة ('+c.students.length+')'}</button><div id="scres" style="max-height:280px;overflow:auto">${scList(c,'')}</div><div style="margin-top:10px;font-size:18px;font-weight:700">${c.students.findIndex(s=>s.id===scId)+1}. ${esc(D.s.name)}</div>
   <div class="row" style="gap:8px;margin-top:10px">${box('الترتيب',D.rank?D.rank+' من '+D.ranked:'-')}${box('المعدل',D.fin!==null?Math.round(D.fin)+'%':'-')}${box('الحضور',D.pct!==null?D.pct+'%':'-')}</div>
   ${scGrades(c,scId)||(D.rows.length?'':'<p class="mu">لا توجد درجات بعد.</p>')}
   ${D.rows.length?'<details style="margin-top:10px"><summary class="mu">ملخص الدرجات</summary>'+tbl(['البند','الدرجة'],D.rows)+'</details>':''}
