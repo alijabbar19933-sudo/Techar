@@ -535,8 +535,8 @@ function xfDel(id){const k='xf|'+id;if(armed!==k){armed=k;render();return}db.xf=
 function xfCard(){return `<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><b>حقول إضافية للتقييم</b><p class="mu" style="margin:4px 0 8px">أضف أي حقل درجة (مثل: الشفهي، النشاط) بدرجته العظمى. تُسجَّل درجته لكل طالب بحفظ وتعديل وحذف، وتُجمع إلى درجة التقييم.</p>${xfs().map(f=>xfEd[f.id]?`<div style="padding:6px 0;border-top:1px solid var(--bd)"><div class="row"><input id="xn_${f.id}" value="${esc(f.name)}" placeholder="اسم الحقل"><input id="xm_${f.id}" type="text" data-num="1" inputmode="decimal" value="${fmt(f.max)}" style="width:80px"></div><div class="row" style="margin-top:6px"><button class="p" onclick="xfSave('${f.id}')">حفظ</button><button onclick="xfCancel('${f.id}')">إلغاء</button></div></div>`:`<div class="st" style="padding:6px 0;border-top:1px solid var(--bd)"><span>${esc(f.name)} <span class="mu">(من ${fmt(f.max)})</span></span><span class="row" style="gap:6px"><button onclick="xfEdit('${f.id}')">تعديل</button><button ${armed==='xf|'+f.id?'style="background:#c0152f;color:#fff"':''} onclick="xfDel('${f.id}')">${armed==='xf|'+f.id?'تأكيد الحذف':'حذف'}</button></span></div>`).join('')}<div class="row"><input id="xfn" placeholder="اسم الحقل"><input id="xfm" type="text" data-num="1" inputmode="decimal" placeholder="الدرجة" style="width:80px"><button class="p" onclick="xfAdd()">إضافة</button></div></div>`}
 function dsCard(){
   const w=dsc(),f=(k,l)=>dsEd[k]?`<div><label class="mu" style="font-size:12px">${l}</label><input id="ds_${k}" type="text" data-num="1" inputmode="decimal" value="${fmt(w[k])}" onkeydown="if(event.key==='Enter')dsSave('${k}')"><div class="row" style="margin-top:4px;gap:4px"><button class="p" onclick="dsSave('${k}')">حفظ</button><button onclick="dsCancel('${k}')">إلغاء</button></div></div>`:`<div><label class="mu" style="font-size:12px">${l}</label><div class="st" style="border:1px solid var(--bd);border-radius:12px;padding:6px 10px"><b style="font-size:18px">${fmt(w[k])}</b><button onclick="dsEdit('${k}')">تعديل</button></div></div>`;
-  return `<details class="card" ${dsOpen?'open':''} ontoggle="dsOpen=this.open"><summary><b>طريقة حساب الدرجة اليومية</b></summary>${(()=>{const c=cls(),o=c&&c.dsOwn;return `<div class="chips" style="flex-wrap:wrap;margin:8px 0 4px"><button class="${o?'':'on'}" onclick="dsOwn(false)">نفس إعدادات كل الشعب</button><button class="${o?'on':''}" onclick="dsOwn(true)">إعدادات خاصة بهذه الشعبة</button></div><p class="mu" style="margin:4px 0 8px">${o?'التعديل هنا يخص '+esc(c.name)+' فقط ولا يؤثر على أي شعبة ثانية.':'التعديل هنا يسري على كل الشعب التي لم تُحدَّد لها إعدادات خاصة.'} اترك أي خانة 0 أو فارغة لإلغائها.</p><div class="row" style="margin-bottom:8px"><button onclick="dsNone()">بدون يومي لهذه الشعبة</button></div>`})()}<p class="mu" style="margin:6px 0">التقييم من ${fmt(sumW())} (تحضير + دفتر + مشاركة يومية)، ونجوم السلوك تُخصم منه. المشاركة اليومية: الدرجات التي تضيفها كل يوم تُجمع إلى التقييم (بحد أقصى درجة المشاركة). الحضور من ${fmt(w.att)} ويُخصم منه الغياب والتأخر.</p>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${f('tahd','درجة التحضير')}${f('dftr','درجة الواجب')}${f('mush','درجة المشاركة اليومية')}${f('bd','خصم نجمة السلوك')}${f('att','درجة الحضور')}${f('abs','خصم الغياب')}${f('late','خصم التأخر')}</div>${xfCard()}</details>`;
+  return `<details class="card" ${dsOpen?'open':''} ontoggle="dsOpen=this.open"><summary><b>طريقة حساب الدرجة اليومية</b></summary>${(()=>{const c=cls(),o=c&&c.dsOwn;return `<div class="chips" style="flex-wrap:wrap;margin:8px 0 4px"><button class="${o?'':'on'}" onclick="dsOwn(false)">نفس إعدادات كل الشعب</button><button class="${o?'on':''}" onclick="dsOwn(true)">إعدادات خاصة بهذه الشعبة</button></div><p class="mu" style="margin:4px 0 8px">${o?'التعديل هنا يخص '+esc(c.name)+' فقط ولا يؤثر على أي شعبة ثانية.':'التعديل هنا يسري على كل الشعب التي لم تُحدَّد لها إعدادات خاصة.'} اترك أي خانة 0 أو فارغة لإلغائها.</p><div class="row" style="margin-bottom:8px"><button onclick="dsNone()">بدون يومي لهذه الشعبة</button></div>`})()}<p class="mu" style="margin:6px 0">التقييم من ${fmt(sumW())} (تحضير + دفتر)، ونجوم السلوك تُخصم منه. المشاركة اليومية اختيارية وإضافية: الدرجات التي تضيفها كل يوم تُجمع فوق التقييم ولا تدخل في مقامه (بدون حد أقصى). الحضور من ${fmt(w.att)} ويُخصم منه الغياب والتأخر.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${f('tahd','درجة التحضير')}${f('dftr','درجة الواجب')}${f('bd','خصم نجمة السلوك')}${f('att','درجة الحضور')}${f('abs','خصم الغياب')}${f('late','خصم التأخر')}</div>${xfCard()}</details>`;
 }
 function viewEval(c){
   const m=db.evm||'day';
@@ -889,7 +889,7 @@ function viewGD(t){
   const H=dHead();
   h+=`<div class="gwrap"><table class="gt" id="gtab"><tr>${H.map((x,i)=>`<th${i===0?' class="gsn"':''}>${esc(x)}</th>`).join('')}</tr>`;
   h+=dCalc(c,t).map(({s,e,a,tot,adj,ov},n)=>`<tr data-n="${esc(s.name)}"${a.a>=4?' class="red"':''}><td class="gsn">${n+1}. ${esc(s.name)}</td>${ovC(t+'|tahd',s.id,ov.tahd,e.p.tahd,fmt(e.p.tahd))}${ovC(t+'|dftr',s.id,ov.dftr,e.p.dftr,fmt(e.p.dftr))}${ovC(t+'|mush',s.id,ov.mush,e.p.mush,fmt(e.p.mush))}${xfs().length?`<td>${fmt(e.p.x)}</td>`:''}${ovC(t+'|bd',s.id,ov.bd,e.bd,e.bd?'−'+fmt(e.bd):'0')}${ovC(t+'|ev',s.id,ov.ev,e.tot,'<b>'+fmt(e.tot)+'</b>')}<td>${a.a}</td><td>${a.l}</td>${ovC(t+'|att',s.id,ov.att,a.pts,'<b>'+fmt(a.pts)+'</b>')}${adj&&!adEd[t+'|'+s.id]?`<td><b>${adj>0?'+':''}${fmt(adj)}</b><br><button onclick="adEdit('${t}','${s.id}')">تعديل</button> <button ${armed==='ad|'+t+'|'+s.id?'style="background:#c0152f;color:#fff"':''} onclick="adDel('${t}','${s.id}')">${armed==='ad|'+t+'|'+s.id?'تأكيد':'حذف'}</button></td>`:`<td><input id="ad_${s.id}" type="text" data-num="1" style="width:62px;border:1px solid var(--bd);border-radius:8px" placeholder="0" value="${adj?fmt(adj):''}"><br><button class="p" onclick="adSave('${t}','${s.id}')">حفظ</button>${adj?` <button onclick="adCancel('${t}','${s.id}')">إلغاء</button>`:''}</td>`}${ovC(t+'|tot',s.id,ov.tot,tot,fmt(tot),'gtot')}</tr>`).join('');
-  h+=`</table></div><p class="mu" style="margin:8px 2px">✎ اضغط على أي درجة في الجدول لتعديلها يدوياً (التحضير، الواجب، المشاركة، السلوك، التقييم، الحضور، المجموع) واتركها فارغة لإرجاع الحساب التلقائي. التقييم: متوسط نجوم التحضير والواجب والمشاركة × درجة كل واحد، ثم يُخصم السلوك (${fmt(w.bd)} لكل نجمة). الحضور: ${fmt(w.att)} ويُخصم ${fmt(w.abs)} للغياب و${fmt(w.late)} للتأخر والمجاز لا يُخصم. عمود «تعديل» لإضافة درجات (مثل 1) أو حذفها (مثل -1) من الدرجة اليومية، واتركه فارغاً لإلغاء التعديل. المجموع جاهز لتجمعه مع درجة الامتحان الشهري.</p>${expBox()}<div class="row"><button class="p" style="flex:1" onclick="exportD('${t}')">تصدير إلى Excel</button><button class="p" style="flex:1" onclick="pdfD('${t}')">مشاركة / طباعة PDF</button></div>`;
+  h+=`</table></div><p class="mu" style="margin:8px 2px">✎ اضغط على أي درجة في الجدول لتعديلها يدوياً (التحضير، الواجب، المشاركة، السلوك، التقييم، الحضور، المجموع) واتركها فارغة لإرجاع الحساب التلقائي. التقييم: متوسط نجوم التحضير والواجب × درجة كل واحد، ثم يُخصم السلوك (${fmt(w.bd)} لكل نجمة)، وتُضاف المشاركة اليومية (إن وُجدت) فوق ذلك. الحضور: ${fmt(w.att)} ويُخصم ${fmt(w.abs)} للغياب و${fmt(w.late)} للتأخر والمجاز لا يُخصم. عمود «تعديل» لإضافة درجات (مثل 1) أو حذفها (مثل -1) من الدرجة اليومية، واتركه فارغاً لإلغاء التعديل. المجموع جاهز لتجمعه مع درجة الامتحان الشهري.</p>${expBox()}<div class="row"><button class="p" style="flex:1" onclick="exportD('${t}')">تصدير إلى Excel</button><button class="p" style="flex:1" onclick="pdfD('${t}')">مشاركة / طباعة PDF</button></div>`;
   return h;
 }
 /* ===== الشفوي ===== */
@@ -1116,10 +1116,21 @@ function scWa(){const c=cls(),s=c.students.find(x=>x.id===scId);if(!s)return;let
 async function scCopy(){const c=cls();try{await navigator.clipboard.writeText(scText(c,scId));msg='تم النسخ';}catch(e){msg='تعذّر النسخ'}render();setTimeout(()=>{msg='';render()},1500)}
 function scPdf(){const c=cls(),D=scData(c,scId),rows=[...(D.rank?[['الترتيب',D.rank+' من '+D.ranked]]:[]),...(D.fin!==null?[['المعدل',Math.round(D.fin)+'%']]:[]),...D.rows,...(D.tot?[['الحضور','حاضر '+D.n.p+' / غائب '+D.n.a+' / متأخر '+D.n.l+' / مجاز '+D.n.e+(D.pct!==null?' ('+D.pct+'%)':'')]]:[])];pdfOut('بطاقة الطالب - '+D.s.name,['البند','النتيجة'],rows)}
 const scNz=x=>String(x).replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-function scList(c,v){const q=scNz(v||'');if(!q&&!db.scAll)return '';
-  const L0=c.students.map((x,i)=>({s:x,i}));let L=q?L0.filter(o=>sm(o.s.name,v)):L0;if(q&&!L.length)L=L0.filter(o=>sm(o.s.name,v,1));
-  return L.length?L.map(o=>`<button class="${o.s.id===scId?'on':''}" style="display:block;width:100%;text-align:right;margin-top:4px" onclick="scId='${o.s.id}';render()">${o.i+1}. ${esc(o.s.name)}</button>`).join(''):'<p class="mu" style="margin:6px 0 0">لا يوجد طالب بهذا الاسم</p>'}
-function scFind(v){const c=cls(),box=document.getElementById('scres');if(!c||!box)return;box.innerHTML=scList(c,v)}
+let scQ='',scQC=null;
+function scPick(c,v){const q=scNz(v||'');const L0=c.students.map((x,i)=>({s:x,i}));if(!q)return L0;let L=L0.filter(o=>sm(o.s.name,v));if(!L.length)L=L0.filter(o=>sm(o.s.name,v,1));return L}
+function scOne(c,o,multi){const s=o.s,sid=s.id,D=scData(c,sid),box=(l,v)=>`<div style="flex:1;text-align:center;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:8px 4px"><div class="mu" style="font-size:12px">${l}</div><b style="font-size:20px">${v}</b></div>`;
+  let g=scGrades(c,sid)||(D.rows.length?'':'<p class="mu">لا توجد درجات بعد.</p>');if(multi)g=g.replace(/" open><summary>/g,'"><summary>');
+  return `<div class="card" id="sc_${sid}"><div style="font-size:18px;font-weight:700">${o.i+1}. ${esc(s.name)}</div>
+  <div class="row" style="gap:8px;margin-top:10px">${box('الترتيب',D.rank?D.rank+' من '+D.ranked:'-')}${box('المعدل',D.fin!==null?Math.round(D.fin)+'%':'-')}${box('الحضور',D.pct!==null?D.pct+'%':'-')}</div>
+  ${g}
+  ${D.rows.length?'<details style="margin-top:10px"><summary class="mu">ملخص الدرجات</summary>'+tbl(['البند','الدرجة'],D.rows)+'</details>':''}
+  ${D.tot?`<p class="mu" style="margin:8px 0 0">الحضور: حاضر ${D.n.p} · غائب ${D.n.a} · متأخر ${D.n.l} · مجاز ${D.n.e}</p>`:''}
+  ${msg&&sid===scId?`<p class="ok">${msg}</p>`:''}
+  <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="p" style="flex:1;background:#1f9d55;border-color:#1f9d55" onclick="scId='${sid}';scWa()">إرسال النتيجة لولي الأمر (واتساب)</button></div>
+  <div class="row" style="margin-top:6px;gap:6px"><button style="flex:1" onclick="scId='${sid}';scCopy()">نسخ الرسالة</button><button style="flex:1" onclick="scId='${sid}';scPdf()">PDF</button></div>
+  <details style="margin-top:8px"><summary class="mu">معاينة الرسالة</summary><pre style="white-space:pre-wrap;font-family:inherit;margin:6px 0 0">${esc(scText(c,sid))}</pre></details></div>`}
+function scCards(c,v){const L=scPick(c,v);if(!L.length)return '<div class="empty">لا يوجد طالب بهذا الاسم</div>';return `<p class="mu" id="sccnt" style="margin:0 2px 6px">${scNz(v||'')?'نتائج البحث: ':'جميع طلاب الشعبة: '}${L.length} من ${c.students.length}</p>`+L.map(o=>scOne(c,o,L.length>3)).join('')}
+function scFind(v){const c=cls(),box=document.getElementById('sclist');if(!c||!box)return;scQ=v||'';box.innerHTML=scCards(c,scQ)}
 function scTogEx(id){const a=db.scEx||[],i=a.indexOf(id);if(i<0)a.push(id);else a.splice(i,1);db.scEx=a;save();render()}
 function scGrades(c,sid){
   const XS=db.scEx||[];
@@ -1133,10 +1144,10 @@ function scGrades(c,sid){
       T.ex.filter(e=>!XS.includes(e.id)).forEach(e=>{h+=`<tr><td>${esc((e.subject?e.subject+' - ':'')+e.name)} (من ${fmt(e.max)})</td><td class="ovc" onclick="exCellEdit('${e.id}','${sid}')">${typeof e.scores[sid]==='number'?fmt(e.scores[sid]):'-'}</td></tr>`});
       if(T.mx!==T.tgt)h+=`<tr><td>مجموع درجات الامتحانات (من ${fmt(T.mx)})</td><td><b>${fmt(raw)}</b></td></tr>`;
       h+=row(T.mx!==T.tgt?'بعد التحويل إلى '+fmt(T.tgt):'مجموع الامتحانات (من '+fmt(T.tgt)+')',t+'|es',q.es,fmt(q.es),1)}
-    if(dm>0){h+=sec('📝 اليومي');
+    if(dm>0||d.e.p.mush>0){h+=sec('📝 اليومي');
       if(W.tahd>0)h+=row('التحضير (من '+fmt(W.tahd)+')',t+'|tahd',d.e.p.tahd,fmt(d.e.p.tahd));
       if(W.dftr>0)h+=row('الواجب (من '+fmt(W.dftr)+')',t+'|dftr',d.e.p.dftr,fmt(d.e.p.dftr));
-      if(W.mush>0)h+=row('المشاركة (من '+fmt(W.mush)+')',t+'|mush',d.e.p.mush,fmt(d.e.p.mush));
+      if(d.e.p.mush>0||has(t+'|mush'))h+=row('المشاركة (إضافية)',t+'|mush',d.e.p.mush,fmt(d.e.p.mush));
       if(xMax()>0)h+=`<tr><td>حقول إضافية (من ${fmt(xMax())})</td><td>${fmt(d.e.p.x)}</td></tr>`;
       if(d.e.bd>0||has(t+'|bd'))h+=row('خصم السلوك',t+'|bd',d.e.bd,d.e.bd?'−'+fmt(d.e.bd):'0');
       if(sumW()>0)h+=row('التقييم (من '+fmt(sumW())+')',t+'|ev',d.e.tot,fmt(d.e.tot),1);
@@ -1162,17 +1173,8 @@ function scGrades(c,sid){
 }
 function viewSCard(){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً.</div>';if(!c.students.length)return classSel()+'<div class="empty">أضف الطلاب أولاً.</div>';
-  if(!c.students.some(s=>s.id===scId))scId=c.students[0].id;
-  const D=scData(c,scId),box=(l,v)=>`<div style="flex:1;text-align:center;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:8px 4px"><div class="mu" style="font-size:12px">${l}</div><b style="font-size:20px">${v}</b></div>`;
-  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" oninput="scFind(this.value)" style="width:100%"><button style="margin-top:6px;width:100%" onclick="db.scAll=!db.scAll;save();render()">${db.scAll?'🔼 إخفاء أسماء الشعبة':'👥 إظهار أسماء الشعبة ('+c.students.length+')'}</button><div id="scres" style="max-height:280px;overflow:auto">${scList(c,'')}</div><div style="margin-top:10px;font-size:18px;font-weight:700">${c.students.findIndex(s=>s.id===scId)+1}. ${esc(D.s.name)}</div>
-  <div class="row" style="gap:8px;margin-top:10px">${box('الترتيب',D.rank?D.rank+' من '+D.ranked:'-')}${box('المعدل',D.fin!==null?Math.round(D.fin)+'%':'-')}${box('الحضور',D.pct!==null?D.pct+'%':'-')}</div>
-  ${scGrades(c,scId)||(D.rows.length?'':'<p class="mu">لا توجد درجات بعد.</p>')}
-  ${D.rows.length?'<details style="margin-top:10px"><summary class="mu">ملخص الدرجات</summary>'+tbl(['البند','الدرجة'],D.rows)+'</details>':''}
-  ${D.tot?`<p class="mu" style="margin:8px 0 0">الحضور: حاضر ${D.n.p} · غائب ${D.n.a} · متأخر ${D.n.l} · مجاز ${D.n.e}</p>`:''}
-  ${msg?`<p class="ok">${msg}</p>`:''}
-  <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="p" style="flex:1;background:#1f9d55;border-color:#1f9d55" onclick="scWa()">إرسال النتيجة لولي الأمر (واتساب)</button></div>
-  <div class="row" style="margin-top:6px;gap:6px"><button style="flex:1" onclick="scCopy()">نسخ الرسالة</button><button style="flex:1" onclick="scPdf()">PDF</button></div>
-  <details style="margin-top:8px"><summary class="mu">معاينة الرسالة</summary><pre style="white-space:pre-wrap;font-family:inherit;margin:6px 0 0">${esc(scText(c,scId))}</pre></details></div>`;
+  if(scQC!==c.id){scQ='';scQC=c.id}
+  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" value="${esc(scQ)}" oninput="scFind(this.value)" style="width:100%"><p class="mu" style="margin:6px 0 0">تظهر بطاقات كل طلاب الشعبة، واكتب اسماً لعرض بطاقة ذلك الطالب فقط.</p></div><div id="sclist">${scCards(c,scQ)}</div>`;
 }
 const TT={d1:['الفصل الأول','مجموع الفصل الأول'],d2:['الفصل الثاني','مجموع الفصل الثاني']};
 const exTgt=tn=>+((db.exmx||{})[tn])||0;
