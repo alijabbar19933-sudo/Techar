@@ -113,6 +113,11 @@ html,body{max-width:100%;overflow-x:clip}
 input,select,textarea{min-width:0;max-width:100%}
 input[type=date]{width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
 .card{min-width:0;max-width:100%}
+.sbox{position:relative;width:100%;min-width:0}
+.sbox input{width:100%;box-sizing:border-box;height:36px;line-height:36px;font-size:15px;padding:0 12px;padding-inline-end:34px;border-radius:10px;margin:0;-webkit-appearance:none;appearance:none}
+.sbox input::-webkit-search-cancel-button,.sbox input::-webkit-search-decoration{display:none;-webkit-appearance:none}
+.sbox .sx{position:absolute;inset-inline-end:3px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--mu);font-size:14px;line-height:28px;text-align:center}
+.sbox input:placeholder-shown ~ .sx{opacity:.35}
 </style>
 </head>
 <body>
@@ -122,6 +127,8 @@ input[type=date]{width:100%;min-width:0;max-width:100%;-webkit-appearance:none;a
 const K='teacher-notebook-v1';
 let db={classes:[],cur:null,tab:'stu',date:'',exam:null};
 let srch='',showEx=false,locked=false,pmsg='';
+function sClr(b){const i=b.parentNode.querySelector('input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}
+const SX='<button type="button" class="sx" aria-label="مسح البحث" onclick="sClr(this)">✕</button>';
 let mvId=null;
 function moveKeyed(a,b,id){Object.keys(a||{}).forEach(k=>{const d=a[k];if(d&&d[id]!==undefined){(b[k]=b[k]||{})[id]=d[id];delete d[id]}})}
 function moveSt(id){const c=cls(),el=document.getElementById('mvt'),tc=el&&db.classes.find(x=>x.id===el.value);if(!c||!tc||tc===c)return;const st=c.students.find(x=>x.id===id);if(!st)return;
@@ -210,7 +217,7 @@ function viewGrades(c){
     h+=`<select id="et" style="width:100%;margin-top:8px">${TERMS.map(t=>`<option ${t===db.gt?'selected':''}>${t}</option>`).join('')}</select>${(db.subjects||[]).length?`<select id="exs" style="width:100%;margin-top:6px">${db.subjects.map(x=>`<option>${esc(x.name)}</option>`).join('')}</select>`:''}<div class="row" style="margin-top:8px"><input id="en" placeholder="اسم الامتحان: شهري، يومي..."><input id="em" type="text" data-num="1" inputmode="decimal" placeholder="الدرجة" style="width:90px"></div><button class="p" style="margin-top:8px" onclick="addExam()">إضافة الامتحان</button>`;
     h+=full.exams.map(e=>`<div class="st" style="padding:6px 0;border-top:1px solid var(--bd);margin-top:6px"><span><b>${esc(e.name)}</b><br><span class="mu">${e.subject?esc(e.subject)+' · ':''}${e.term?e.term+' · ':''}من ${e.max} · المعدل ${avg(e,full)}${e.date?' · '+e.date:''}</span></span><button class="x ${armed===e.id?'arm':''}" onclick="delExam('${e.id}')">${armed===e.id?'تأكيد الحذف':'✕'}</button></div>`).join('');
   }
-  if(db.gt&&db.gt!=='all'){const tn=db.gt;h+=`<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><b>تحديد الدرجة (${esc(tn)})</b><p class="mu" style="margin:4px 0 8px">اكتب الدرجة التي تُحتسب منها امتحانات هذا الفصل (مثلاً 50). يُجمع كل امتحانات الطالب ويُقسَّم على مجموع درجات الامتحانات ثم يُضرب فيها، ويظهر في «مجموع ${esc(tn)}». اتركها فارغة وستُحتسب تلقائياً من 100 (100 ناقص درجة اليومي، فإن لم يكن هناك يومي فمن 100).</p><div class="row">${(exTgt(tn)&&!tgEd[tn])?`<span style="flex:1"><b style="font-size:18px">${fmt(exTgt(tn))}</b> <button onclick="editExMax('${esc(tn)}')">تعديل</button> <button ${armed==='tg|'+tn?'style="background:#c0152f;color:#fff"':''} onclick="delExMax('${esc(tn)}')">${armed==='tg|'+tn?'تأكيد الحذف':'حذف'}</button></span>`:`<input type="text" id="tgin" inputmode="decimal" placeholder="من كم؟ مثل 50" value="${exTgt(tn)||''}" onkeydown="if(event.key==='Enter')saveExMax('${esc(tn)}')"><button class="p" onclick="saveExMax('${esc(tn)}')">حفظ</button>`}<span class="mu" style="white-space:nowrap">مجموع الامتحانات: ${fmt(c.exams.filter(e=>e.term===tn).reduce((a,e)=>a+(+e.max||0),0))}</span></div></div>`}
+  if(db.gt&&db.gt!=='all'){const tn=db.gt;h+=`<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><b>تحديد الدرجة (${esc(tn)})</b><p class="mu" style="margin:4px 0 8px">اتركها فارغة لتُحتسب امتحانات الفصل تلقائياً من 100 (100 ناقص درجة اليومي). أو اكتب رقماً آخر (مثلاً 50) لتحويل مجموع الامتحانات إليه، ويظهر في «مجموع ${esc(tn)}».</p><div class="row">${(exTgt(tn)&&!tgEd[tn])?`<span style="flex:1"><b style="font-size:18px">${fmt(exTgt(tn))}</b> <button onclick="editExMax('${esc(tn)}')">تعديل</button> <button ${armed==='tg|'+tn?'style="background:#c0152f;color:#fff"':''} onclick="delExMax('${esc(tn)}')">${armed==='tg|'+tn?'تأكيد الحذف':'حذف'}</button></span>`:`<input type="text" id="tgin" inputmode="decimal" placeholder="من كم؟ مثل 50" value="${exTgt(tn)||''}" onkeydown="if(event.key==='Enter')saveExMax('${esc(tn)}')"><button class="p" onclick="saveExMax('${esc(tn)}')">حفظ</button>`}<span class="mu" style="white-space:nowrap">مجموع الامتحانات: ${fmt(c.exams.filter(e=>e.term===tn).reduce((a,e)=>a+(+e.max||0),0))}</span></div></div>`}
   if(E.length)h+=`<details style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><summary><b>لصق درجات (اسم + درجة)</b></summary><p class="mu" style="margin:6px 0">اختر الامتحان والصق سطراً لكل طالب: الاسم ثم الدرجة، مثل «علي حسن 45». يمكن اللصق من Excel أو الكتابة بالصوت.</p><select id="bkx" style="width:100%">${E.map(e=>`<option value="${e.id}">${esc((e.subject?e.subject+' - ':'')+e.name)} (من ${e.max})</option>`).join('')}</select><textarea id="bkt" rows="6" style="width:100%;margin-top:6px" placeholder="أحمد محمد علي 85&#10;حسين كريم 92"></textarea>${impBox('bkt')}<button class="p" style="margin-top:6px" onclick="bulkScores()">تطبيق الدرجات</button></details>`;
   h+='</div>';
   if(!full.exams.length)return h+'<div class="empty">أضف امتحاناً من زر «+ امتحان»، وبعدها يظهر تلقائياً عند كل طالب باسمه وخانة الدرجة.</div>';
@@ -730,7 +737,7 @@ function viewExams(){
 function classPage(tab,withSearch){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً من «المزيد ← الصفوف».</div>';
   db.tab=tab;
-  return classSel()+(withSearch?`<div class="row" style="margin-bottom:10px"><input id="sq" type="search" placeholder="🔍 بحث عن اسم طالب" value="${esc(srch)}" oninput="doSearch(this.value)"><button class="x" onclick="doSearch('');$('#sq').value=''">✕</button></div>`:'')+`<div id="lst">${tabBody(c)}</div>`;
+  return classSel()+(withSearch?`<div class="sbox" style="margin-bottom:10px"><input id="sq" type="search" placeholder="🔍 بحث عن اسم طالب" value="${esc(srch)}" oninput="doSearch(this.value)">${SX}</div>`:'')+`<div id="lst">${tabBody(c)}</div>`;
 }
 function viewAttPage(){
   const c=cls();if(!c)return backBtn()+'<div class="empty">الصف غير موجود.</div>';
@@ -889,7 +896,7 @@ function viewGD(t){
   srchQ='';srchFz=false;const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً من «المزيد ← الصفوف».</div>';
   const r=trg(t),w=dsc();
   let h=classSel()+perCard(t);
-  h+=`<div class="row" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)"></div>`;
+  h+=`<div class="sbox" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)">${SX}</div>`;
   if(!c.students.length)return h+'<div class="empty">أضف الطلاب أولاً من «المزيد ← الطلاب».</div>';
   h+=`<div class="card"><b>جمع / طرح درجة لجميع الطلاب</b><p class="mu" style="margin:4px 0 8px">اكتب رقماً (مثل 1 أو 0.5) ثم أضفه لدرجة كل الطلاب أو اخصمه منها. يُضاف إلى عمود «تعديل» ويمكنك تعديله لكل طالب بعدها.</p><div class="row"><input id="allv" type="text" data-num="1" inputmode="decimal" placeholder="الرقم" style="width:90px"><button class="p" onclick="adAll('${t}',1)">+ للجميع</button><button onclick="adAll('${t}',-1)">− من الجميع</button><button ${armed==='adall|'+t?'style="background:#c0152f;color:#fff"':''} onclick="adClr('${t}')">${armed==='adall|'+t?'تأكيد المسح':'مسح كل التعديلات'}</button></div></div>`;
   const H=dHead();
@@ -951,7 +958,7 @@ function ocCard(){
 }
 function viewOral(){
   srchQ='';srchFz=false;const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً من «المزيد ← الصفوف».</div>';
-  let h=classSel()+`<div class="card"><b>نوع الامتحان الشفوي</b><div class="chips" style="flex-wrap:wrap;margin-top:8px">${TERMS.map(t=>`<button class="${orT()===t?'on':''}" onclick="db.ot='${t}';save();render()">${t}</button>`).join('')}</div><p class="mu" style="margin:0">لكل نوع درجاته المستقلة (نصف السنة، نهاية السنة...).</p></div>`+ocCard()+`<div class="row" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)"></div>`;
+  let h=classSel()+`<div class="card"><b>نوع الامتحان الشفوي</b><div class="chips" style="flex-wrap:wrap;margin-top:8px">${TERMS.map(t=>`<button class="${orT()===t?'on':''}" onclick="db.ot='${t}';save();render()">${t}</button>`).join('')}</div><p class="mu" style="margin:0">لكل نوع درجاته المستقلة (نصف السنة، نهاية السنة...).</p></div>`+ocCard()+`<div class="sbox" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)">${SX}</div>`;
   if(!c.students.length)return h+'<div class="empty">أضف الطلاب أولاً من «المزيد ← الطلاب».</div>';
   const H=orHead();
   h+=`<div class="gwrap"><table class="gt" id="gtab"><tr>${H.map((x,i)=>`<th${i===0?' class="gsn"':''}>${esc(x)}</th>`).join('')}</tr>`;
@@ -1186,7 +1193,7 @@ function scGrades(c,sid){
 function viewSCard(){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً.</div>';if(!c.students.length)return classSel()+'<div class="empty">أضف الطلاب أولاً.</div>';
   if(scQC!==c.id){scQ='';scQC=c.id}
-  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" value="${esc(scQ)}" oninput="scFindD(this.value)" style="width:100%"><p class="mu" style="margin:6px 0 0">تظهر بطاقات كل طلاب الشعبة، واكتب اسماً لعرض بطاقة ذلك الطالب فقط.</p></div><div id="sclist">${scCards(c,scQ)}</div>`;
+  return classSel()+`<div class="sbox" style="margin-bottom:4px"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" value="${esc(scQ)}" oninput="scFindD(this.value)">${SX}</div><p class="mu" style="margin:0 2px 8px;font-size:12px">بطاقات كل الطلاب، واكتب اسماً لعرض بطاقة ذلك الطالب فقط.</p><div id="sclist">${scCards(c,scQ)}</div>`;
 }
 const TT={d1:['الفصل الأول','مجموع الفصل الأول'],d2:['الفصل الثاني','مجموع الفصل الثاني']};
 const exTgt=tn=>+((db.exmx||{})[tn])||0;
@@ -1203,7 +1210,7 @@ function viewGT(t){
   srchQ='';srchFz=false;const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً من «المزيد ← الصفوف».</div>';
   const r=trg(t),T=tCalc(c,t);
   let h=classSel()+perCard(t)+exCard('txo'+t,c.exams.filter(e=>e.term===TT[t][0]),'امتحانات '+TT[t][0]);
-  h+=`<div class="row" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)"></div>`;
+  h+=`<div class="sbox" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)">${SX}</div>`;
   if(!c.students.length)return h+'<div class="empty">أضف الطلاب أولاً من «المزيد ← الطلاب».</div>';
   if(!T.ex.length)h+=`<div class="empty" style="margin-bottom:10px">لا توجد امتحانات مسجّلة للـ${TT[t][0]}، والمجموع هنا هو اليومي فقط. أضف امتحاناً واختر الفصل.</div>`;
   const H=tHead(c,t);
@@ -1224,7 +1231,7 @@ function exportM(){const c=cls();csvOut('الدرجات-الشهرية-'+c.name,
 function pdfM(){const c=cls();pdfOut('الدرجات الشهرية',mHead(),mRows(c))}
 function viewGM(){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً من «المزيد ← الصفوف».</div>';
-  let h=classSel()+`<div class="row" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)"></div>`;
+  let h=classSel()+`<div class="sbox" style="margin-bottom:10px"><input type="search" placeholder="🔍 بحث عن طالب/ة" oninput="gfilter(this.value)">${SX}</div>`;
   if(!c.students.length)return h+'<div class="empty">أضف الطلاب أولاً من «المزيد ← الطلاب».</div>';
   h+=`<div class="gwrap"><table class="gt" id="gtab"><tr><th class="gsn">الطالب</th>${MCOLS.map(x=>`<th>${x[1]}<br>(من ${gmax()})</th>`).join('')}</tr>`;
   h+=c.students.map((s,n)=>`<tr data-n="${esc(s.name)}"><td class="gsn">${n+1}. ${esc(s.name)}</td>${MCOLS.map(([k])=>`<td><input type="text" data-num="1" inputmode="decimal" step="0.25" min="0" max="${gmax()}" value="${mget(c,s.id,k)}" onchange="setM('${s.id}','${k}',this)"></td>`).join('')}</tr>`).join('');
