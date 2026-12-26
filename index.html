@@ -143,8 +143,13 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const cls=()=>db.classes.find(c=>c.id===db.cur);
 const curExam=()=>{const c=cls();return c&&c.exams.find(e=>e.id===db.exam)};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function load(){try{const s=localStorage.getItem(K);if(s)db=Object.assign(db,JSON.parse(s))}catch(e){}}
-function save(){try{db.mt=Date.now();localStorage.setItem(K,JSON.stringify(db))}catch(e){}pushSoon()}
+let loadBad=false,saveWarned=false;
+function load(){let s=null;try{s=localStorage.getItem(K);if(s)db=Object.assign(db,JSON.parse(s))}catch(e){loadBad=true;try{localStorage.setItem(K+'-corrupt',s||'')}catch(_){}return}
+  try{const bt=+localStorage.getItem(K+'-bak-t')||0;if(s&&s.length<1500000&&Date.now()-bt>43200000){localStorage.setItem(K+'-bak',s);localStorage.setItem(K+'-bak-t',String(Date.now()))}}catch(e){try{localStorage.removeItem(K+'-bak')}catch(_){}}}
+function restoreAuto(){let r=null;try{r=localStorage.getItem(K+'-bak')}catch(e){}if(!r){alert('لا توجد نسخة تلقائية على هذا الجهاز.');return}
+  if(!confirm('سيتم استبدال البيانات الحالية بالنسخة التلقائية المحفوظة. تأكيد؟'))return;
+  try{const d=JSON.parse(r);if(!Array.isArray(d.classes))throw 0;try{localStorage.setItem(K+'-prev',JSON.stringify(db))}catch(_){}db=Object.assign(db,d);db.cur=db.classes[0]?db.classes[0].id:null;db.exam=null;msg='تمت استعادة النسخة التلقائية';save()}catch(e){msg='تعذّرت قراءة النسخة التلقائية'}render()}
+function save(){try{db.mt=Date.now();localStorage.setItem(K,JSON.stringify(db))}catch(e){if(!saveWarned){saveWarned=true;setTimeout(()=>alert('تعذّر حفظ البيانات على هذا الجهاز (المساحة ممتلئة أو التخزين معطّل). احفظ نسخة احتياطية الآن من: المزيد ← نسخة احتياطية.'),50)}}pushSoon()}
 
 function addClass(){const n=$('#cn').value.trim();if(!n)return;const c={id:uid(),name:n,schoolId:$('#cs')?$('#cs').value||null:null,students:[],att:{},exams:[]};db.classes.push(c);db.cur=c.id;db.exam=null;save();render()}
 function delClass(id){if(armed!==id){armed=id;render();return}db.classes=db.classes.filter(c=>c.id!==id);db.sched=(db.sched||[]).filter(p=>p.cid!==id);if(db.cur===id)db.cur=db.classes[0]?db.classes[0].id:null;armed=null;save();render()}
@@ -152,10 +157,11 @@ function setCls(v){db.cur=v;db.exam=null;msg='';save();render()}
 function setTab(t){db.tab=t;msg='';armed=null;edit=null;save();render()}
 
 function bulk(){
-  const c=cls(),have=new Set(c.students.map(s=>s.name));let n=0;
+  const c=cls(),hk=x=>snz(x).replace(/ /g,''),have=new Set(c.students.map(s=>hk(s.name)));let n=0;
   $('#bulk').value.split(/\r?\n/).forEach(l=>{
-    const p=l.split('\t');const ph=(p[1]||'').trim();l=p[0].replace(/^[\d\u0660-\u0669]+\s*[.\-)\u060C:]\s*/,'').trim();
-    if(l&&!have.has(l)){have.add(l);c.students.push({id:uid(),name:l,phone:ph});n++}
+    const p=l.split('\t');let ph=(p[1]||'').trim();l=p[0].replace(/^[\d\u0660-\u0669]+\s*[.\-)\u060C:]\s*/,'').trim();
+    if(!ph){const m=l.replace(/[\u0660-\u0669]/g,d=>'\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)).match(/^(.*?)[\s,\u060C:\-]+((?:\+?964|0)?7\d{9})$/);if(m&&m[1].trim()){l=m[1].trim();ph=m[2]}}
+    if(l&&!have.has(hk(l))){have.add(hk(l));c.students.push({id:uid(),name:l,phone:ph});n++}
   });
   msg=n?'تمت إضافة '+n+' طالب':'لا توجد أسماء جديدة';save();render();
 }
@@ -174,7 +180,7 @@ function mark(id,v){const c=cls(),d=c.att[db.date]=c.att[db.date]||{};if(d[id]==
 function allP(){const c=cls(),d=c.att[db.date]={};c.students.forEach(s=>d[s.id]='p');save();render()}
 function setDate(v){db.date=v||today();save();render()}
 function addExam(){
-  const n=$('#en').value.trim(),m=parseFloat($('#em').value)||100;if(!n)return;
+  const n=$('#en').value.trim(),mr=ovN($('#em').value),m=mr===null?100:mr;if(!n)return;if(isNaN(m)||m<=0){$('#em').style.borderColor='var(--a)';$('#em').focus();return}
   const e={id:uid(),name:n,max:m,term:$('#et').value,subject:$('#exs')?$('#exs').value:'',scores:{},date:today()};cls().exams.push(e);db.exam=e.id;showEx=false;save();render();
 }
 function setExam(v){db.exam=v;save();render()}
@@ -191,11 +197,11 @@ function viewAtt(c){
 const gE=c=>(db.gt&&db.gt!=='all')?c.exams.filter(e=>e.term===db.gt):c.exams;
 function stAvgG(c,sid){const pc=gE(c).map(e=>typeof e.scores[sid]==='number'?e.scores[sid]/e.max*100:null).filter(x=>x!==null);return pc.length?Math.round(pc.reduce((a,b)=>a+b,0)/pc.length)+'%':'-'}
 let exEd={};
-function saveScore(eid,sid){const c=cls(),e=c.exams.find(x=>x.id===eid);if(!e)return;const inp=document.getElementById('sc_'+eid+'_'+sid);if(!inp)return;const v=inp.value.trim();if(v===''){delete e.scores[sid];delete exEd[eid+'|'+sid];save();render();return}const n=parseFloat(v);if(isNaN(n)||n<0||n>e.max){inp.style.borderColor='var(--a)';inp.focus();return}e.scores[sid]=n;delete exEd[eid+'|'+sid];save();render()}
+function saveScore(eid,sid){const c=cls(),e=c.exams.find(x=>x.id===eid);if(!e)return;const inp=document.getElementById('sc_'+eid+'_'+sid);if(!inp)return;const v=inp.value.trim();if(v===''){delete e.scores[sid];delete exEd[eid+'|'+sid];save();render();return}const n=ovN(v);if(isNaN(n)||n<0||n>e.max){inp.style.borderColor='var(--a)';inp.focus();return}e.scores[sid]=n;delete exEd[eid+'|'+sid];save();render()}
 function delScore(eid,sid){const k='sc|'+eid+'|'+sid;if(armed!==k){armed=k;render();return}const e=cls().exams.find(x=>x.id===eid);if(e)delete e.scores[sid];delete exEd[eid+'|'+sid];armed=null;save();render()}
 function cancelScore(eid,sid){delete exEd[eid+'|'+sid];render()}
 function editScore(eid,sid){exEd[eid+'|'+sid]=1;render();const i=document.getElementById('sc_'+eid+'_'+sid);if(i)i.focus()}
-function bulkScores(){const c=cls(),e=c&&c.exams.find(x=>x.id===(document.getElementById('bkx')||{}).value),t=document.getElementById('bkt');if(!e||!t)return;const nz=x=>x.replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();let ok=0,bad=[];t.value.split(/\n/).forEach(line=>{line=line.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.').replace(/\t/g,' ').trim();if(!line)return;const m=line.match(/^(.*?)[\s:\-=]*(\d+(?:\.\d+)?)$/);if(!m||!m[1].trim()){bad.push(line);return}const nm=nz(m[1]),n=parseFloat(m[2]);let st=c.students.filter(s=>nz(s.name)===nm);if(!st.length)st=c.students.filter(s=>nz(s.name).includes(nm)||nm.includes(nz(s.name)));if(st.length!==1||n>e.max){bad.push(line);return}e.scores[st[0].id]=n;ok++});save();render();msg='تم تسجيل '+ok+' درجة'+(bad.length?' · لم يُطابَق '+bad.length+': '+bad.slice(0,3).join('، ')+(bad.length>3?'…':''):'');setTimeout(()=>{msg='';render()},6000);render()}
+function bulkScores(){const c=cls(),e=c&&c.exams.find(x=>x.id===(document.getElementById('bkx')||{}).value),t=document.getElementById('bkt');if(!e||!t)return;const nz=x=>x.replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();let ok=0,bad=[];const seen=new Set();t.value.split(/\n/).forEach(line=>{line=line.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.').replace(/\t/g,' ').trim();if(!line)return;const m=line.match(/^(.*?)[\s:\-=]*(\d+(?:\.\d+)?)$/);if(!m||!m[1].trim()){bad.push(line);return}const nm=nz(m[1]),n=parseFloat(m[2]);let st=c.students.filter(s=>nz(s.name)===nm);if(!st.length)st=c.students.filter(s=>nz(s.name).includes(nm));if(st.length!==1||n>e.max||seen.has(st[0].id)){bad.push(line);return}seen.add(st[0].id);e.scores[st[0].id]=n;ok++});save();render();msg='تم تسجيل '+ok+' درجة'+(bad.length?' · لم يُطابَق '+bad.length+': '+bad.slice(0,3).join('، ')+(bad.length>3?'…':''):'');setTimeout(()=>{msg='';render()},6000);render()}
 function delExam(id){if(armed!==id){armed=id;render();return}const c=cls();c.exams=c.exams.filter(e=>e.id!==id);if(db.exam===id)db.exam=null;armed=null;save();render()}
 function viewGrades(c){
   const full=cls(),E=gE(c);
@@ -257,7 +263,7 @@ async function dl(name,data){
 function backup(){db.lb=Date.now();save();dl('teacher-backup-'+today()+'.json',JSON.stringify(db))}
 function restore(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.classes))throw 0;if(d.merge){let n=0;d.classes.forEach(x=>{const c=db.classes.find(y=>y.name===x.name);if(!c){db.classes.push(x);n+=x.students.length;return}const have=new Set(c.students.map(z=>z.name));x.students.forEach(z=>{if(!have.has(z.name)){c.students.push(z);n++}})});if(!cls()&&db.classes[0])db.cur=db.classes[0].id;msg='تمت إضافة '+n+' طالب'}else{db=Object.assign(db,d);db.cur=db.classes[0]?db.classes[0].id:null;db.exam=null;msg='تمت استعادة البيانات'}save()}catch(e){msg='الملف غير صالح'}render()};
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.classes))throw 0;if(d.merge){let n=0;d.classes.forEach(x=>{const c=db.classes.find(y=>y.name===x.name);if(!c){db.classes.push(x);n+=x.students.length;return}const have=new Set(c.students.map(z=>z.name));x.students.forEach(z=>{if(!have.has(z.name)){c.students.push(z);n++}})});if(!cls()&&db.classes[0])db.cur=db.classes[0].id;msg='تمت إضافة '+n+' طالب'}else{try{localStorage.setItem(K+'-prev',JSON.stringify(db))}catch(_){}db=Object.assign(db,d);db.cur=db.classes[0]?db.classes[0].id:null;db.exam=null;msg='تمت استعادة البيانات'}save()}catch(e){msg='الملف غير صالح'}render()};
   r.readAsText(f);
 }
 const TERMS=['الفصل الأول','نصف السنة','الفصل الثاني','نهاية السنة','الدور الثاني'];
@@ -321,7 +327,7 @@ function listCard(k,title,ph){
   const a=db[k]||[];
   return `<div class="card"><b>${title}</b>${a.map(x=>`<div class="st" style="padding:6px 0;border-top:1px solid var(--bd)"><span>${esc(x.name)}</span><button class="x ${armed===x.id?'arm':''}" onclick="delItem('${k}','${x.id}')">${armed===x.id?'تأكيد الحذف':'✕'}</button></div>`).join('')}<div class="row" style="margin-top:8px"><input id="in_${k}" placeholder="${ph}"><button class="p" onclick="addItem('${k}')">إضافة</button></div></div>`;
 }
-function backupCard(){return `<div class="card"><b>نسخة احتياطية</b><p class="mu">احفظ نسخة من كل بياناتك ثم استعدها متى شئت أو على جهاز آخر.</p>${msg?`<p class="ok">${msg}</p>`:''}<button class="p" onclick="backup()">حفظ نسخة</button><p class="mu" style="margin-top:10px">استعادة نسخة أو استيراد ملف طلاب:</p><input type="file" accept=".json,application/json" onchange="restore(this)"></div>`}
+function backupCard(){return `<div class="card"><b>نسخة احتياطية</b><p class="mu">احفظ نسخة من كل بياناتك ثم استعدها متى شئت أو على جهاز آخر.</p>${msg?`<p class="ok">${msg}</p>`:''}<button class="p" onclick="backup()">حفظ نسخة</button>${(()=>{let t=0;try{t=+localStorage.getItem(K+'-bak-t')||0}catch(e){}return t?`<p class="mu" style="margin-top:10px">نسخة تلقائية على هذا الجهاز بتاريخ ${new Date(t).toLocaleDateString('ar-IQ')}</p><button onclick="restoreAuto()">استعادة النسخة التلقائية</button>`:''})()}<p class="mu" style="margin-top:10px">استعادة نسخة أو استيراد ملف طلاب:</p><input type="file" accept=".json,application/json" onchange="restore(this)"></div>`}
 function viewMore(){
   return accCard()+listCard('schools','المدارس','اسم المدرسة')+listCard('subjects','المواد','اسم المادة')
   +`<div class="card"><b>التقارير</b><div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="p" style="flex:1;min-width:120px" onclick="setView('rexam')">تقرير الامتحانات</button><button class="p" style="flex:1;min-width:120px" onclick="setView('ratt')">تقرير الحضور والغياب</button><button class="p" style="flex:1;min-width:120px" onclick="setView('reval')">تقرير التقييم</button><button class="p" style="flex:1;min-width:120px" onclick="setView('rfin')">المجموع النهائي</button><button class="p" style="flex:1;min-width:120px" onclick="setView('rreg')">سجل الحضور الشهري</button></div></div>`+backupCard()+archiveCard()+pinCard();
@@ -1135,6 +1141,7 @@ function scOne(c,o,multi){const s=o.s,sid=s.id,D=scData(c,sid),box=(l,v)=>`<div 
   <details style="margin-top:8px"><summary class="mu">معاينة الرسالة</summary><pre style="white-space:pre-wrap;font-family:inherit;margin:6px 0 0">${esc(scText(c,sid))}</pre></details></div>`;
   return scKeep(html,sid)}
 function scCards(c,v){const L=scPick(c,v);if(!L.length)return '<div class="empty">لا يوجد طالب بهذا الاسم</div>';return `<p class="mu" id="sccnt" style="margin:0 2px 6px">${scNz(v||'')?'نتائج البحث: ':'جميع طلاب الشعبة: '}${L.length} من ${c.students.length}</p>`+L.map(o=>scOne(c,o,L.length>3)).join('')}
+let scTm=null;function scFindD(v){clearTimeout(scTm);scTm=setTimeout(()=>scFind(v),160)}
 function scFind(v){const c=cls(),box=document.getElementById('sclist');if(!c||!box)return;scQ=v||'';box.innerHTML=scCards(c,scQ)}
 function scTogEx(id){const a=db.scEx||[],i=a.indexOf(id);if(i<0)a.push(id);else a.splice(i,1);db.scEx=a;save();render()}
 function scGrades(c,sid){
@@ -1179,7 +1186,7 @@ function scGrades(c,sid){
 function viewSCard(){
   const c=cls();if(!c)return '<div class="empty">أضف صفاً أولاً.</div>';if(!c.students.length)return classSel()+'<div class="empty">أضف الطلاب أولاً.</div>';
   if(scQC!==c.id){scQ='';scQC=c.id}
-  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" value="${esc(scQ)}" oninput="scFind(this.value)" style="width:100%"><p class="mu" style="margin:6px 0 0">تظهر بطاقات كل طلاب الشعبة، واكتب اسماً لعرض بطاقة ذلك الطالب فقط.</p></div><div id="sclist">${scCards(c,scQ)}</div>`;
+  return classSel()+`<div class="card"><input type="search" placeholder="🔍 ابحث عن طالب/ة بالاسم" value="${esc(scQ)}" oninput="scFindD(this.value)" style="width:100%"><p class="mu" style="margin:6px 0 0">تظهر بطاقات كل طلاب الشعبة، واكتب اسماً لعرض بطاقة ذلك الطالب فقط.</p></div><div id="sclist">${scCards(c,scQ)}</div>`;
 }
 const TT={d1:['الفصل الأول','مجموع الفصل الأول'],d2:['الفصل الثاني','مجموع الفصل الثاني']};
 const exTgt=tn=>+((db.exmx||{})[tn])||0;
@@ -1261,7 +1268,7 @@ function scRestore(k){const el=k.id&&document.getElementById(k.id);window.scroll
 fbStart();
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)showUpd()})}
 function impBox(mode){return `<div class="row" style="margin:6px 0;gap:6px;flex-wrap:wrap"><button type="button" onclick="impPick('${mode}')">📷 من صورة أو كاميرا أو ملف</button><button type="button" onclick="impKey()">🤖 مفتاح الذكاء الاصطناعي</button></div><p id="impst" class="mu" style="margin:0 0 6px"></p>`}
-load();locked=!!db.pin;if(!db.date)db.date=today();if(!db.edate)db.edate=today();if(!cls()&&db.classes.length)db.cur=db.classes[0].id;render();
+load();if(loadBad)setTimeout(()=>alert('تعذّر قراءة بياناتك المحفوظة على هذا الجهاز. لم تُمسح، وحُفظت نسخة منها. لا تضف بيانات جديدة قبل استعادة نسخة احتياطية من: المزيد ← نسخة احتياطية.'),600);locked=!!db.pin;if(!db.date)db.date=today();if(!db.edate)db.edate=today();if(!cls()&&db.classes.length)db.cur=db.classes[0].id;render();
 /* ===== الإدخال الصوتي ===== */
 const VW={ar:{'صفر':0,'زيرو':0,'واحد':1,'واحدة':1,'وحدة':1,'اثنين':2,'اثنان':2,'اثنتين':2,'ثنين':2,'اثنتان':2,'ثلاثة':3,'ثلاث':3,'ثلاثه':3,'اربعة':4,'أربعة':4,'اربع':4,'أربع':4,'اربعه':4,'خمسة':5,'خمس':5,'خمسه':5,'ستة':6,'ست':6,'سته':6,'سبعة':7,'سبع':7,'سبعه':7,'ثمانية':8,'ثماني':8,'ثمان':8,'ثمانيه':8,'تمانية':8,'تسعة':9,'تسع':9,'تسعه':9,'عشرة':10,'عشر':10,'عشره':10,'احدعش':11,'أحدعش':11,'اثنعش':12,'اثناعش':12,'ثلطعش':13,'ثلاثطعش':13,'اربعطعش':14,'أربعطعش':14,'خمسطعش':15,'ستطعش':16,'سبعطعش':17,'ثمنطعش':18,'ثمانطعش':18,'تسعطعش':19,'عشرين':20,'عشرون':20,'ثلاثين':30,'ثلاثون':30,'اربعين':40,'أربعين':40,'اربعون':40,'خمسين':50,'خمسون':50,'ستين':60,'ستون':60,'سبعين':70,'سبعون':70,'ثمانين':80,'ثمانون':80,'تمانين':80,'تسعين':90,'تسعون':90,'مية':100,'ميه':100,'مئة':100,'مائة':100,'ميتين':200,'مئتين':200,'مائتين':200,'ثلاثمية':300,'ثلاثمئة':300,'ثلاثمائة':300,'اربعمية':400,'أربعمائة':400,'أربعمئة':400,'خمسمية':500,'خمسمائة':500,'خمسمئة':500},
 en:{zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100}};
@@ -1309,28 +1316,29 @@ function toNum(t){
     document.addEventListener('focusin',e=>{if(ok(e.target)){cur=e.target;show()}});
     document.addEventListener('focusout',e=>{if(ok(e.target))hide()});
     document.getElementById('vl').onclick=()=>{lang=lang==='iq'?'fu':lang==='fu'?'en':'iq';try{localStorage.setItem('vl',lang)}catch(e){}document.getElementById('vl').textContent=LS(lang);say(lang==='en'?'English':lang==='fu'?'العربية الفصحى':'اللهجة العراقية',1500)};
-    function apply(t){
-      const el=cur;if(!el||!document.contains(el)){say('اضغط على الحقل أولاً',2500);return}
+    function apply(t,tg){
+      let el=tg||cur;if(el&&!document.contains(el)&&el.id)el=document.getElementById(el.id);if(!el||!document.contains(el)){say('اضغط على الحقل أولاً',2500);return}
       let v;
       if(isNum(el)){const n=toNum(t);if(n===null){say('لم أفهم الرقم: «'+t+'»',3500);return}v=String(n)}
       else{v=(window.voiceLine?voiceLine(el,t):t.trim());if(el.tagName==='INPUT')v=v.replace(/[\s.،,؟?!]+$/,'')}
       if(el.tagName==='TEXTAREA'&&el.value.trim())el.value=el.value.replace(/\s+$/,'')+(el.id==='bulk'||el.id==='bkt'?'\n':' ')+v;else el.value=v;
       el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
-      say('✓ '+v,1800);
+      const who=/^(sc_|nv_|oi_)/.test(el.id||'')?((el.closest('.card')||{}).querySelector?((el.closest('.card').querySelector('b')||{}).textContent||''):''):'';
+      say('✓ '+v+(who?' ← '+who:''),who?3500:1800);
     }
     function start(){
       if(!SR){say('الإملاء الصوتي غير مدعوم هنا. استخدم زر الميكروفون في لوحة مفاتيح الآيفون.',6000);return}
       if(!cur||!document.contains(cur)){say('اضغط على الحقل أولاً',2500);return}
       if(busy&&rec){try{rec.stop()}catch(e){}return}
-      const L=lang==='en'?['en-US']:lang==='fu'?['ar-SA','ar-EG','ar-IQ']:['ar-IQ','ar-SA'];tried=0;run(L);
+      const L=lang==='en'?['en-US']:lang==='fu'?['ar-SA','ar-EG','ar-IQ']:['ar-IQ','ar-SA'];tried=0;run(L,cur);
     }
-    function run(L){
+    function run(L,tg){
       rec=new SR();rec.lang=L[tried];rec.interimResults=false;rec.continuous=false;rec.maxAlternatives=1;
       let got=false;
       rec.onstart=()=>{busy=true;document.getElementById('vm').classList.add('on');say('🎙 أستمع...')};
-      rec.onresult=e=>{got=true;apply(e.results[0][0].transcript)};
+      rec.onresult=e=>{got=true;apply(e.results[0][0].transcript,tg)};
       rec.onerror=e=>{
-        if(e.error==='language-not-supported'&&tried+1<L.length){tried++;setTimeout(()=>run(L),50);return}
+        if(e.error==='language-not-supported'&&tried+1<L.length){tried++;setTimeout(()=>run(L,tg),50);return}
         if(e.error==='no-speech')say('لم أسمع شيئاً، حاول مرة أخرى',2500);
         else if(e.error==='not-allowed'||e.error==='service-not-allowed')say('الميكروفون غير مسموح هنا. فعّله من إعدادات Safari، أو استخدم ميكروفون لوحة المفاتيح.',7000);
         else if(e.error!=='aborted')say('تعذّر الإملاء ('+e.error+'). جرّب ميكروفون لوحة المفاتيح.',5000)};
