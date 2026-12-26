@@ -114,9 +114,9 @@ input,select,textarea{min-width:0;max-width:100%}
 input[type=date]{width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
 .card{min-width:0;max-width:100%}
 .sbox{position:relative;width:100%;min-width:0}
-.sbox input{width:100%;box-sizing:border-box;height:36px;line-height:36px;font-size:15px;padding:0 12px;padding-inline-end:34px;border-radius:10px;margin:0;-webkit-appearance:none;appearance:none}
+.sbox input{width:100%;box-sizing:border-box;font-size:inherit;padding:10px 12px;padding-inline-end:38px;border-radius:10px;margin:0;-webkit-appearance:none;appearance:none}
 .sbox input::-webkit-search-cancel-button,.sbox input::-webkit-search-decoration{display:none;-webkit-appearance:none}
-.sbox .sx{position:absolute;inset-inline-end:3px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--mu);font-size:14px;line-height:28px;text-align:center}
+.sbox .sx{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--mu);font-size:14px;line-height:28px;text-align:center}
 .sbox input:placeholder-shown ~ .sx{opacity:.35}
 </style>
 </head>
@@ -161,7 +161,10 @@ function save(){try{db.mt=Date.now();localStorage.setItem(K,JSON.stringify(db))}
 function addClass(){const n=$('#cn').value.trim();if(!n)return;const c={id:uid(),name:n,schoolId:$('#cs')?$('#cs').value||null:null,students:[],att:{},exams:[]};db.classes.push(c);db.cur=c.id;db.exam=null;save();render()}
 function delClass(id){if(armed!==id){armed=id;render();return}db.classes=db.classes.filter(c=>c.id!==id);db.sched=(db.sched||[]).filter(p=>p.cid!==id);if(db.cur===id)db.cur=db.classes[0]?db.classes[0].id:null;armed=null;save();render()}
 function setCls(v){db.cur=v;db.exam=null;msg='';save();render()}
-function setTab(t){db.tab=t;msg='';armed=null;edit=null;save();render()}
+function dayNow(){const t=today();db.date=t;db.edate=t}
+function syncDay(){const t=today();if(db.dayStamp!==t){db.dayStamp=t;dayNow();save();return true}return false}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncDay())render()});
+function setTab(t){if(t==='att'||t==='evl')dayNow();db.tab=t;msg='';armed=null;edit=null;save();render()}
 
 function bulk(){
   const c=cls(),hk=x=>snz(x).replace(/ /g,''),have=new Set(c.students.map(s=>hk(s.name)));let n=0;
@@ -208,7 +211,30 @@ function saveScore(eid,sid){const c=cls(),e=c.exams.find(x=>x.id===eid);if(!e)re
 function delScore(eid,sid){const k='sc|'+eid+'|'+sid;if(armed!==k){armed=k;render();return}const e=cls().exams.find(x=>x.id===eid);if(e)delete e.scores[sid];delete exEd[eid+'|'+sid];armed=null;save();render()}
 function cancelScore(eid,sid){delete exEd[eid+'|'+sid];render()}
 function editScore(eid,sid){exEd[eid+'|'+sid]=1;render();const i=document.getElementById('sc_'+eid+'_'+sid);if(i)i.focus()}
-function bulkScores(){const c=cls(),e=c&&c.exams.find(x=>x.id===(document.getElementById('bkx')||{}).value),t=document.getElementById('bkt');if(!e||!t)return;const nz=x=>x.replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();let ok=0,bad=[];const seen=new Set();t.value.split(/\n/).forEach(line=>{line=line.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.').replace(/\t/g,' ').trim();if(!line)return;const m=line.match(/^(.*?)[\s:\-=]*(\d+(?:\.\d+)?)$/);if(!m||!m[1].trim()){bad.push(line);return}const nm=nz(m[1]),n=parseFloat(m[2]);let st=c.students.filter(s=>nz(s.name)===nm);if(!st.length)st=c.students.filter(s=>nz(s.name).includes(nm));if(st.length!==1||n>e.max||seen.has(st[0].id)){bad.push(line);return}seen.add(st[0].id);e.scores[st[0].id]=n;ok++});save();render();msg='تم تسجيل '+ok+' درجة'+(bad.length?' · لم يُطابَق '+bad.length+': '+bad.slice(0,3).join('، ')+(bad.length>3?'…':''):'');setTimeout(()=>{msg='';render()},6000);render()}
+let tgHelp=false,bkOpen=false;
+function bulkScores(){
+  const c=cls(),e=c&&c.exams.find(x=>x.id===(document.getElementById('bkx')||{}).value),t=document.getElementById('bkt');if(!e||!t)return;
+  const toN=x=>x.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫]/g,'.').replace(/[،؛|\t]/g,' ');
+  let ok=0;const bad=[],seen={};
+  t.value.split(/\r?\n/).forEach(raw=>{
+    const line=toN(raw).trim();if(!line)return;
+    let m=line.match(/^(.*?)[\s:\-=\/]*(\d+(?:\.\d+)?)\s*$/),q,n;
+    if(m&&m[1].replace(/[\s\d.)\-]/g,'')){q=m[1];n=parseFloat(m[2])}
+    else{m=line.match(/^(\d+(?:\.\d+)?)[\s:\-=]*(.+)$/);if(!m){bad.push(raw.trim()+' (بدون درجة)');return}n=parseFloat(m[1]);q=m[2]}
+    q=q.replace(/^[\s\d.)\-]+/,'').replace(/[\s:\-=\/]+$/,'').trim();
+    if(!q){bad.push(raw.trim()+' (بدون اسم)');return}
+    let L=c.students.filter(s=>snz(s.name)===snz(q));
+    if(!L.length)L=c.students.filter(s=>sm(s.name,q));
+    if(!L.length)L=c.students.filter(s=>sm(s.name,q,1));
+    if(!L.length){bad.push(q+' (لا يوجد طالب بهذا الاسم)');return}
+    if(L.length>1){bad.push(q+' (يطابق '+L.length+' طلاب: '+L.slice(0,3).map(s=>s.name).join(' / ')+')');return}
+    if(n>e.max){bad.push(q+' (الدرجة '+fmt(n)+' أكبر من '+fmt(e.max)+')');return}
+    e.scores[L[0].id]=n;ok++;
+  });
+  bkOpen=true;save();
+  msg='تم تسجيل '+ok+' درجة'+(bad.length?' · لم يُسجَّل '+bad.length+': '+bad.slice(0,8).join(' ⟵ ')+(bad.length>8?'…':''):'');
+  render();setTimeout(()=>{msg='';render()},15000);
+}
 function delExam(id){if(armed!==id){armed=id;render();return}const c=cls();c.exams=c.exams.filter(e=>e.id!==id);if(db.exam===id)db.exam=null;armed=null;save();render()}
 function viewGrades(c){
   const full=cls(),E=gE(c);
@@ -217,8 +243,8 @@ function viewGrades(c){
     h+=`<select id="et" style="width:100%;margin-top:8px">${TERMS.map(t=>`<option ${t===db.gt?'selected':''}>${t}</option>`).join('')}</select>${(db.subjects||[]).length?`<select id="exs" style="width:100%;margin-top:6px">${db.subjects.map(x=>`<option>${esc(x.name)}</option>`).join('')}</select>`:''}<div class="row" style="margin-top:8px"><input id="en" placeholder="اسم الامتحان: شهري، يومي..."><input id="em" type="text" data-num="1" inputmode="decimal" placeholder="الدرجة" style="width:90px"></div><button class="p" style="margin-top:8px" onclick="addExam()">إضافة الامتحان</button>`;
     h+=full.exams.map(e=>`<div class="st" style="padding:6px 0;border-top:1px solid var(--bd);margin-top:6px"><span><b>${esc(e.name)}</b><br><span class="mu">${e.subject?esc(e.subject)+' · ':''}${e.term?e.term+' · ':''}من ${e.max} · المعدل ${avg(e,full)}${e.date?' · '+e.date:''}</span></span><button class="x ${armed===e.id?'arm':''}" onclick="delExam('${e.id}')">${armed===e.id?'تأكيد الحذف':'✕'}</button></div>`).join('');
   }
-  if(db.gt&&db.gt!=='all'){const tn=db.gt;h+=`<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><b>تحديد الدرجة (${esc(tn)})</b><p class="mu" style="margin:4px 0 8px">اتركها فارغة لتُحتسب امتحانات الفصل تلقائياً من 100 (100 ناقص درجة اليومي). أو اكتب رقماً آخر (مثلاً 50) لتحويل مجموع الامتحانات إليه، ويظهر في «مجموع ${esc(tn)}».</p><div class="row">${(exTgt(tn)&&!tgEd[tn])?`<span style="flex:1"><b style="font-size:18px">${fmt(exTgt(tn))}</b> <button onclick="editExMax('${esc(tn)}')">تعديل</button> <button ${armed==='tg|'+tn?'style="background:#c0152f;color:#fff"':''} onclick="delExMax('${esc(tn)}')">${armed==='tg|'+tn?'تأكيد الحذف':'حذف'}</button></span>`:`<input type="text" id="tgin" inputmode="decimal" placeholder="من كم؟ مثل 50" value="${exTgt(tn)||''}" onkeydown="if(event.key==='Enter')saveExMax('${esc(tn)}')"><button class="p" onclick="saveExMax('${esc(tn)}')">حفظ</button>`}<span class="mu" style="white-space:nowrap">مجموع الامتحانات: ${fmt(c.exams.filter(e=>e.term===tn).reduce((a,e)=>a+(+e.max||0),0))}</span></div></div>`}
-  if(E.length)h+=`<details style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><summary><b>لصق درجات (اسم + درجة)</b></summary><p class="mu" style="margin:6px 0">اختر الامتحان والصق سطراً لكل طالب: الاسم ثم الدرجة، مثل «علي حسن 45». يمكن اللصق من Excel أو الكتابة بالصوت.</p><select id="bkx" style="width:100%">${E.map(e=>`<option value="${e.id}">${esc((e.subject?e.subject+' - ':'')+e.name)} (من ${e.max})</option>`).join('')}</select><textarea id="bkt" rows="6" style="width:100%;margin-top:6px" placeholder="أحمد محمد علي 85&#10;حسين كريم 92"></textarea>${impBox('bkt')}<button class="p" style="margin-top:6px" onclick="bulkScores()">تطبيق الدرجات</button></details>`;
+  if(db.gt&&db.gt!=='all'){const tn=db.gt;h+=`<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><div class="st"><b>تحديد الدرجة (${esc(tn)})</b><button class="x" onclick="tgHelp=!tgHelp;render()">${tgHelp?'إخفاء الشرح':'إظهار الشرح'}</button></div>${tgHelp?`<p class="mu" style="margin:4px 0 8px">اتركها فارغة لتُحتسب امتحانات الفصل تلقائياً من 100 (100 ناقص درجة اليومي). أو اكتب رقماً آخر (مثلاً 50) لتحويل مجموع الامتحانات إليه، ويظهر في «مجموع ${esc(tn)}».</p>`:'<div style="height:6px"></div>'}<div class="row">${(exTgt(tn)&&!tgEd[tn])?`<span style="flex:1"><b style="font-size:18px">${fmt(exTgt(tn))}</b> <button onclick="editExMax('${esc(tn)}')">تعديل</button> <button ${armed==='tg|'+tn?'style="background:#c0152f;color:#fff"':''} onclick="delExMax('${esc(tn)}')">${armed==='tg|'+tn?'تأكيد الحذف':'حذف'}</button></span>`:`<input type="text" id="tgin" inputmode="decimal" placeholder="من كم؟ مثل 50" value="${exTgt(tn)||''}" onkeydown="if(event.key==='Enter')saveExMax('${esc(tn)}')"><button class="p" onclick="saveExMax('${esc(tn)}')">حفظ</button>`}<span class="mu" style="white-space:nowrap">مجموع الامتحانات: ${fmt(c.exams.filter(e=>e.term===tn).reduce((a,e)=>a+(+e.max||0),0))}</span></div></div>`}
+  if(E.length)h+=`<details ${bkOpen?'open':''} ontoggle="bkOpen=this.open" style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><summary><b>لصق درجات (اسم + درجة)</b></summary><p class="mu" style="margin:6px 0">اختر الامتحان والصق سطراً لكل طالب: الاسم ثم الدرجة، مثل «علي حسن 45». يمكن اللصق من Excel أو الكتابة بالصوت.</p><select id="bkx" style="width:100%">${E.map(e=>`<option value="${e.id}">${esc((e.subject?e.subject+' - ':'')+e.name)} (من ${e.max})</option>`).join('')}</select><textarea id="bkt" rows="6" style="width:100%;margin-top:6px" placeholder="أحمد محمد علي 85&#10;حسين كريم 92"></textarea>${impBox('bkt')}<button class="p" style="margin-top:6px" onclick="bulkScores()">تطبيق الدرجات</button></details>`;
   h+='</div>';
   if(!full.exams.length)return h+'<div class="empty">أضف امتحاناً من زر «+ امتحان»، وبعدها يظهر تلقائياً عند كل طالب باسمه وخانة الدرجة.</div>';
   if(!E.length)return h+'<div class="empty">لا توجد امتحانات من هذا النوع.</div>';
@@ -276,7 +302,7 @@ function restore(inp){
 const TERMS=['الفصل الأول','نصف السنة','الفصل الثاني','نهاية السنة','الدور الثاني'];
 const LESSONS=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن'];
 const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-function setView(v){db.view=v;window.scrollTo(0,0);msg='';armed=null;edit=null;save();render()}
+function setView(v){if(v==='att'||v==='eval')dayNow();db.view=v;window.scrollTo(0,0);msg='';armed=null;edit=null;save();render()}
 function setDay(i){db.day=i;armed=null;save();render()}
 function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function schErr(m){const e=$('#smsg');e.textContent=m;e.style.color='var(--a)'}
@@ -1275,7 +1301,7 @@ function scRestore(k){const el=k.id&&document.getElementById(k.id);window.scroll
 fbStart();
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)showUpd()})}
 function impBox(mode){return `<div class="row" style="margin:6px 0;gap:6px;flex-wrap:wrap"><button type="button" onclick="impPick('${mode}')">📷 من صورة أو كاميرا أو ملف</button><button type="button" onclick="impKey()">🤖 مفتاح الذكاء الاصطناعي</button></div><p id="impst" class="mu" style="margin:0 0 6px"></p>`}
-load();if(loadBad)setTimeout(()=>alert('تعذّر قراءة بياناتك المحفوظة على هذا الجهاز. لم تُمسح، وحُفظت نسخة منها. لا تضف بيانات جديدة قبل استعادة نسخة احتياطية من: المزيد ← نسخة احتياطية.'),600);locked=!!db.pin;if(!db.date)db.date=today();if(!db.edate)db.edate=today();if(!cls()&&db.classes.length)db.cur=db.classes[0].id;render();
+load();syncDay();if(loadBad)setTimeout(()=>alert('تعذّر قراءة بياناتك المحفوظة على هذا الجهاز. لم تُمسح، وحُفظت نسخة منها. لا تضف بيانات جديدة قبل استعادة نسخة احتياطية من: المزيد ← نسخة احتياطية.'),600);locked=!!db.pin;if(!db.date)db.date=today();if(!db.edate)db.edate=today();if(!cls()&&db.classes.length)db.cur=db.classes[0].id;render();
 /* ===== الإدخال الصوتي ===== */
 const VW={ar:{'صفر':0,'زيرو':0,'واحد':1,'واحدة':1,'وحدة':1,'اثنين':2,'اثنان':2,'اثنتين':2,'ثنين':2,'اثنتان':2,'ثلاثة':3,'ثلاث':3,'ثلاثه':3,'اربعة':4,'أربعة':4,'اربع':4,'أربع':4,'اربعه':4,'خمسة':5,'خمس':5,'خمسه':5,'ستة':6,'ست':6,'سته':6,'سبعة':7,'سبع':7,'سبعه':7,'ثمانية':8,'ثماني':8,'ثمان':8,'ثمانيه':8,'تمانية':8,'تسعة':9,'تسع':9,'تسعه':9,'عشرة':10,'عشر':10,'عشره':10,'احدعش':11,'أحدعش':11,'اثنعش':12,'اثناعش':12,'ثلطعش':13,'ثلاثطعش':13,'اربعطعش':14,'أربعطعش':14,'خمسطعش':15,'ستطعش':16,'سبعطعش':17,'ثمنطعش':18,'ثمانطعش':18,'تسعطعش':19,'عشرين':20,'عشرون':20,'ثلاثين':30,'ثلاثون':30,'اربعين':40,'أربعين':40,'اربعون':40,'خمسين':50,'خمسون':50,'ستين':60,'ستون':60,'سبعين':70,'سبعون':70,'ثمانين':80,'ثمانون':80,'تمانين':80,'تسعين':90,'تسعون':90,'مية':100,'ميه':100,'مئة':100,'مائة':100,'ميتين':200,'مئتين':200,'مائتين':200,'ثلاثمية':300,'ثلاثمئة':300,'ثلاثمائة':300,'اربعمية':400,'أربعمائة':400,'أربعمئة':400,'خمسمية':500,'خمسمائة':500,'خمسمئة':500},
 en:{zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100}};
